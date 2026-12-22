@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #252b36;
+    background-color: #ffffff;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: #ffffff;
+    color: #252b36;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Sora', 'Montserrat', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  :focus-visible {
+    outline: 2px solid #f47700;
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .container-gujappa {
+    @apply mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-10;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2.5 rounded-md bg-gujappa-orange px-6 py-3.5 font-heading text-xs font-semibold uppercase tracking-[0.12em] text-white shadow-cta transition-all duration-300 ease-editorial hover:bg-gujappa-orange-hover hover:-translate-y-0.5 active:translate-y-0;
+  }
+
+  .btn-navy {
+    @apply inline-flex items-center justify-center gap-2.5 rounded-md bg-gujappa-navy px-6 py-3.5 font-heading text-xs font-semibold uppercase tracking-[0.12em] text-white transition-all duration-300 ease-editorial hover:bg-gujappa-navy-deep hover:-translate-y-0.5 active:translate-y-0;
+  }
+
+  .btn-outline-light {
+    @apply inline-flex items-center justify-center gap-2.5 rounded-md border border-white/40 bg-white/10 px-6 py-3.5 font-heading text-xs font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-sm transition-all duration-300 ease-editorial hover:border-white hover:bg-white hover:text-gujappa-navy hover:-translate-y-0.5;
+  }
+
+  .btn-outline-navy {
+    @apply inline-flex items-center justify-center gap-2.5 rounded-md border border-gujappa-navy/25 bg-white px-6 py-3.5 font-heading text-xs font-semibold uppercase tracking-[0.12em] text-gujappa-navy transition-all duration-300 ease-editorial hover:border-gujappa-orange hover:bg-gujappa-orange-soft hover:text-gujappa-navy;
+  }
+
+  .section-eyebrow {
+    @apply inline-flex items-center gap-2.5 font-heading text-[11px] font-semibold uppercase tracking-[0.2em] text-gujappa-orange;
+  }
+}
+
+/* Subtle automotive grid texture for navy architectural bands */
+.bg-automotive-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.bg-light-grid {
+  background-image:
+    linear-gradient(rgba(9, 43, 89, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(9, 43, 89, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@keyframes subtlePulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.whatsapp-pulse::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: #f47700;
+  animation: subtlePulseRing 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  z-index: -1;
+}
+
+@keyframes brandMarquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-brand-marquee {
+  display: flex;
+  width: max-content;
+  animation: brandMarquee 32s linear infinite;
+}
+
+.animate-brand-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whatsapp-pulse::before,
+  .animate-brand-marquee {
+    animation: none;
+    opacity: 1;
+  }
+  .whatsapp-pulse::before {
+    opacity: 0;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
