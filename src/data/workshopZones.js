@@ -51,7 +51,7 @@ export const WORKSHOP_ZONES = [
     cameraTarget: [0, 0.5, -26],
     labelY: 3.4,
     description:
-      'Wide rear yard spanning the entire north boundary of the facility for vehicle staging, holding and organized movement.',
+      'Wide rear yard spanning the entire rear boundary of the facility for vehicle staging, holding and organized movement.',
     services: ['Vehicle holding & staging', 'Pre-service intake parking', 'Open movement yard'],
     mediaFolder: '/media/yard/',
     photos: [
@@ -174,7 +174,7 @@ export const WORKSHOP_ZONES = [
     cameraTarget: [20.5, 1.8, -16.5],
     labelY: 5.5,
     description:
-      'Wide north-east spare parts storage wing stocking multi-brand consumables, filters, lubricants and replacement components.',
+      'Wide spare parts storage wing stocking multi-brand consumables, filters, lubricants and replacement components.',
     services: ['Multi-brand spare racking', 'Filters & lubricants', 'Replacement parts tracking'],
     mediaFolder: '/media/spare-inventory/',
     photos: [
@@ -328,7 +328,7 @@ export const WORKSHOP_ZONES = [
     cameraTarget: [-24, 1.2, 15],
     labelY: 4.8,
     description:
-      'Dedicated bay at the south-west corner above the Delivery Area for alloy wheels, wheel cups, mounting checks and cosmetic wheel care.',
+      'Dedicated bay beside the Delivery Area for alloy wheels, wheel cups, mounting checks and cosmetic wheel care.',
     services: ['Alloy wheel handling', 'Wheel cup fitting', 'Wheel condition checks'],
     mediaFolder: '/media/alloy-wheel/',
     photos: [{ src: '/media/alloy-wheel/photo-1.jpg', caption: 'Alloy Wheel Station (Placeholder)' }],
@@ -468,7 +468,7 @@ export const WORKSHOP_ZONES = [
     cameraTarget: [0, 0, 33.5],
     labelY: 2.6,
     description:
-      'Main horizontal frontage road running along the south edge of the facility directly connecting to the Bridge Company Entry Point.',
+      'Main horizontal frontage road running along the front edge of the facility directly connecting to the Bridge Company Entry Point.',
     services: ['Direct road access', 'Wide turning approach'],
     mediaFolder: '/media/road/',
     photos: [],

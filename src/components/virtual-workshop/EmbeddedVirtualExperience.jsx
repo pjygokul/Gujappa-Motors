@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Box, Footprints, ArrowRight, Map } from 'lucide-react';
+import { Box, Clapperboard, Map } from 'lucide-react';
 
 /**
  * Reusable embedded 3D Virtual Experience showcase card placed directly
@@ -66,6 +66,13 @@ export function EmbeddedVirtualExperience({
               >
                 <Box className="h-4 w-4" />
                 <span>Open 3D Virtual Experience</span>
+              </Link>
+              <Link
+                to={`/virtual-workshop?facility=${facility}&cinematic=1`}
+                className="btn-outline-light"
+              >
+                <Clapperboard className="h-4 w-4 text-[#F58220]" />
+                <span>Cinematic Mode</span>
               </Link>
               <Link
                 to="/virtual-workshop?facility=master"

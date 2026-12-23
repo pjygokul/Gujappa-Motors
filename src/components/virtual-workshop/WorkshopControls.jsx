@@ -12,7 +12,7 @@ export function WorkshopControls({ controlsRef, enabled }) {
       enableZoom
       enableRotate
       minDistance={10}
-      maxDistance={230}
+      maxDistance={280}
       maxPolarAngle={Math.PI * 0.475}
       minPolarAngle={0.14}
       target={[0, 0, 1]}

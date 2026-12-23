@@ -22,6 +22,8 @@ import { DoorstepPickup } from '../components/DoorstepPickup';
 import { CarBrandCard } from '../components/CarBrandCard';
 import { EmbeddedVirtualExperience } from '../components/virtual-workshop/EmbeddedVirtualExperience';
 import { Logo } from '../components/Logo';
+import { BranchHoursNote } from '../components/BranchHoursNote';
+import { MotorsServiceGraphic } from '../components/MotorsServiceGraphic';
 import { getBusinessById, BUSINESS_VERTICALS } from '../data/businesses';
 import {
   MOTORS_CATEGORIES,
@@ -139,6 +141,7 @@ export function Motors() {
                 <ArrowRight className="h-4 w-4" />
               </a>
             </motion.div>
+            <BranchHoursNote branchName={business.name} />
           </div>
         </div>
       </section>
@@ -164,14 +167,9 @@ export function Motors() {
                   transition={{ duration: 0.52, delay: idx * 0.08 }}
                   className="flex h-full flex-col overflow-hidden rounded-lg border border-gujappa-border bg-white shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-gujappa-orange/45 hover:shadow-card-hover"
                 >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-gujappa-navy">
-                    <img
-                      src={category.image}
-                      alt={category.title}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="absolute left-4 top-4 rounded bg-gujappa-orange px-2.5 py-1 font-heading text-xs font-bold text-white shadow">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-[#051733]">
+                    <MotorsServiceGraphic type={category.id} />
+                    <span className="absolute left-4 top-4 z-10 rounded bg-gujappa-orange px-2.5 py-1 font-heading text-xs font-bold text-white shadow">
                       {category.code}
                     </span>
                   </div>
@@ -229,32 +227,7 @@ export function Motors() {
               transition={{ duration: 0.6 }}
               className="lg:col-span-6"
             >
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2 overflow-hidden rounded-lg border border-gujappa-border shadow-card">
-                  <img
-                    src="/images/gallery-detailing.jpg"
-                    alt="Surface preparation and automotive paint finishing"
-                    loading="lazy"
-                    className="aspect-[16/10] w-full object-cover"
-                  />
-                </div>
-                <div className="overflow-hidden rounded-lg border border-gujappa-border shadow-sm">
-                  <img
-                    src="/images/gallery-engine.jpg"
-                    alt="Bodyshop and precision workshop tools"
-                    loading="lazy"
-                    className="aspect-[4/3] w-full object-cover"
-                  />
-                </div>
-                <div className="overflow-hidden rounded-lg border border-gujappa-border shadow-sm">
-                  <img
-                    src="/images/about-workshop.jpg"
-                    alt="Vehicle positioned on workshop bay lift"
-                    loading="lazy"
-                    className="aspect-[4/3] w-full object-cover"
-                  />
-                </div>
-              </div>
+              <MotorsServiceGraphic type="tin-work-painting" />
             </motion.div>
 
             <motion.div
@@ -336,17 +309,16 @@ export function Motors() {
           </div>
         </div>
 
-        {/* Structured 14-Brand Grid (exact order supplied) */}
+        {/* Structured 18-Tile Multi-Brand Grid (17 featured brands + Other Brand Vehicles) */}
         <div className="container-gujappa mt-10">
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7">
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-6">
             {SUPPORTED_CAR_BRANDS.map((brand) => (
               <CarBrandCard key={brand.id} brand={brand} />
             ))}
           </div>
           <p className="mt-6 text-center text-xs text-gujappa-muted">
-            These 14 automobile brands are served by GUJAPPA MOTORS. Official logo PNG/SVG
-            files render automatically when placed in <code>public/logos/brands/</code>. All
-            trademarks belong to their respective manufacturers.
+            GUJAPPA MOTORS serves vehicles across these featured brands as well as other
+            brand vehicles. All trademarks belong to their respective manufacturers.
           </p>
         </div>
       </section>

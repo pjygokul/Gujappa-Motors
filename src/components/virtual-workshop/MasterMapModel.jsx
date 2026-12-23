@@ -56,7 +56,7 @@ export function MasterMapModel({ onSelectFacility }) {
   const [hovered, setHovered] = useState(null);
 
   const roadV = useMemo(() => createAsphaltTexture(12, 1), []);
-  const roadH = useMemo(() => createAsphaltTexture(18, 1), []);
+  const roadH = useMemo(() => createAsphaltTexture(22, 1), []);
 
   const noop = () => {};
 
@@ -75,12 +75,12 @@ export function MasterMapModel({ onSelectFacility }) {
   return (
     <group>
       {/* Master Pudukkottai Campus Ground */}
-      <mesh position={[12, -0.1, -20]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[220, 195]} />
+      <mesh position={[28, -0.1, -20]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[285, 200]} />
         <meshStandardMaterial color="#E6EDF4" roughness={0.95} />
       </mesh>
 
-      <gridHelper args={[220, 44, '#CBD5E1', '#D9E2EC']} position={[12, -0.05, -20]} />
+      <gridHelper args={[280, 56, '#CBD5E1', '#D9E2EC']} position={[28, -0.05, -20]} />
 
       {/* ============================================================
           EXACT MATHEMATICALLY TANGENT ROAD NETWORK
@@ -106,11 +106,85 @@ export function MasterMapModel({ onSelectFacility }) {
         </mesh>
       </group>
 
-      {/* Horizontal Pudukkottai – Madurai Road */}
-      <mesh position={[24, 0.01, 34]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[88, 8]} />
+      {/* Horizontal Pudukkottai – Madurai Road (extended East to distant TVS Roundabout) */}
+      <mesh position={[44, 0.01, 34]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[128, 8]} />
         <meshStandardMaterial map={roadH} roughness={0.9} />
       </mesh>
+
+      {/* Side approach road branching South at Ram Theatre Bus Stop */}
+      <mesh position={[-12, 0.009, 55]} rotation={[-Math.PI / 2, 0, Math.PI / 2]} receiveShadow>
+        <planeGeometry args={[36, 5.8]} />
+        <meshStandardMaterial color="#334155" roughness={0.92} />
+      </mesh>
+
+      {/* RAM THEATRE BUS STOP — SOUTH SIDE */}
+      <group position={[-12, 0, 41.2]}>
+        <mesh position={[-4.5, 0.08, -0.4]} receiveShadow>
+          <boxGeometry args={[6.2, 0.16, 2.6]} />
+          <meshStandardMaterial color="#CBD5E1" roughness={0.8} />
+        </mesh>
+        <mesh position={[-4.5, 1.3, 0.65]} castShadow>
+          <boxGeometry args={[5.4, 2.4, 0.18]} />
+          <meshStandardMaterial color="#092D63" />
+        </mesh>
+        <mesh position={[-4.5, 2.55, -0.2]} castShadow>
+          <boxGeometry args={[6.0, 0.22, 2.4]} />
+          <meshStandardMaterial color="#F58220" />
+        </mesh>
+        <mesh position={[-4.5, 0.55, 0.1]} castShadow>
+          <boxGeometry args={[3.8, 0.14, 0.65]} />
+          <meshStandardMaterial color="#E2E8F0" />
+        </mesh>
+        <mesh position={[-0.8, 1.6, -0.9]} castShadow>
+          <cylinderGeometry args={[0.08, 0.08, 3.2, 8]} />
+          <meshStandardMaterial color="#092D63" />
+        </mesh>
+        <mesh position={[-0.8, 3.1, -0.9]}>
+          <boxGeometry args={[0.9, 0.55, 0.12]} />
+          <meshStandardMaterial color="#F58220" />
+        </mesh>
+        <Html position={[-4.5, 4.4, -0.2]} center distanceFactor={80} zIndexRange={[10, 0]}>
+          <div className="pointer-events-none flex items-center gap-1.5 whitespace-nowrap rounded-md border-2 border-[#F58220] bg-white px-2.5 py-0.5 font-heading text-[9px] font-bold uppercase tracking-[0.06em] text-[#092D63] shadow-lg">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#F58220]" />
+            <span>Ram Theatre Bus Stop</span>
+          </div>
+        </Html>
+      </group>
+
+      {/* RAM THEATRE BUS STOP — OPPOSITE NORTH SIDE (with breathing space before Gujappa Motors) */}
+      <group position={[1.5, 0, 27.6]} rotation={[0, Math.PI, 0]}>
+        <mesh position={[0, 0.08, -0.4]} receiveShadow>
+          <boxGeometry args={[5.8, 0.16, 2.4]} />
+          <meshStandardMaterial color="#CBD5E1" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 1.3, 0.6]} castShadow>
+          <boxGeometry args={[5.0, 2.4, 0.18]} />
+          <meshStandardMaterial color="#092D63" />
+        </mesh>
+        <mesh position={[0, 2.55, -0.2]} castShadow>
+          <boxGeometry args={[5.6, 0.22, 2.2]} />
+          <meshStandardMaterial color="#F58220" />
+        </mesh>
+        <mesh position={[0, 0.55, 0.1]} castShadow>
+          <boxGeometry args={[3.5, 0.14, 0.6]} />
+          <meshStandardMaterial color="#E2E8F0" />
+        </mesh>
+        <mesh position={[-3.3, 1.6, -0.8]} castShadow>
+          <cylinderGeometry args={[0.08, 0.08, 3.2, 8]} />
+          <meshStandardMaterial color="#092D63" />
+        </mesh>
+        <mesh position={[-3.3, 3.1, -0.8]}>
+          <boxGeometry args={[0.9, 0.55, 0.12]} />
+          <meshStandardMaterial color="#F58220" />
+        </mesh>
+        <Html position={[0, 4.3, 0]} center distanceFactor={80} zIndexRange={[10, 0]}>
+          <div className="pointer-events-none flex items-center gap-1.5 whitespace-nowrap rounded-md border-2 border-[#F58220] bg-white px-2.5 py-0.5 font-heading text-[9px] font-bold uppercase tracking-[0.06em] text-[#092D63] shadow-lg">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#F58220]" />
+            <span>Ram Theatre Bus Stop</span>
+          </div>
+        </Html>
+      </group>
 
       {/* West side road extension passing below Car Wash Wing */}
       <mesh position={[-52, 0.008, 34]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -140,15 +214,15 @@ export function MasterMapModel({ onSelectFacility }) {
           <planeGeometry args={[12, 4.8]} />
           <meshStandardMaterial color="#334155" />
         </mesh>
-        <Html position={[14, 2.8, 0]} center distanceFactor={80}>
+        <Html position={[14, 2.8, 0]} center distanceFactor={80} zIndexRange={[10, 0]}>
           <div className="pointer-events-none whitespace-nowrap rounded-md border border-slate-300 bg-white/95 px-2.5 py-1 font-heading text-[10px] font-bold uppercase tracking-[0.06em] text-[#092D63] shadow">
             Malaiyeedu Roundabout
           </div>
         </Html>
       </group>
 
-      {/* TVS ROUNDABOUT (Far East 4-Way) */}
-      <group position={[72, 0.02, 34]}>
+      {/* TVS ROUNDABOUT (Positioned authentically farther East of Gujappa Motors) */}
+      <group position={[112, 0.02, 34]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <circleGeometry args={[8.0, 32]} />
           <meshStandardMaterial color="#2B3340" roughness={0.9} />
@@ -173,7 +247,7 @@ export function MasterMapModel({ onSelectFacility }) {
           <planeGeometry args={[14, 5.8]} />
           <meshStandardMaterial color="#334155" />
         </mesh>
-        <Html position={[0, 2.8, 12.5]} center distanceFactor={80}>
+        <Html position={[0, 2.8, 12.5]} center distanceFactor={80} zIndexRange={[10, 0]}>
           <div className="pointer-events-none whitespace-nowrap rounded-md border border-slate-300 bg-white/95 px-2.5 py-1 font-heading text-[10px] font-bold uppercase tracking-[0.06em] text-[#092D63] shadow">
             TVS Roundabout
           </div>
@@ -181,12 +255,12 @@ export function MasterMapModel({ onSelectFacility }) {
       </group>
 
       {/* Road Labels */}
-      <Html position={[-34, 1.4, -12]} center distanceFactor={85}>
+      <Html position={[-34, 1.4, -12]} center distanceFactor={85} zIndexRange={[10, 0]}>
         <div className="pointer-events-none whitespace-nowrap rounded bg-[#1E293B]/85 px-2 py-0.5 font-heading text-[9px] font-semibold uppercase tracking-[0.12em] text-white">
           Pudukkottai – Madurai Road
         </div>
       </Html>
-      <Html position={[22, 1.4, 40]} center distanceFactor={85}>
+      <Html position={[22, 1.4, 40]} center distanceFactor={85} zIndexRange={[10, 0]}>
         <div className="pointer-events-none whitespace-nowrap rounded bg-[#1E293B]/85 px-2 py-0.5 font-heading text-[9px] font-semibold uppercase tracking-[0.12em] text-white">
           Pudukkottai – Madurai Road
         </div>
@@ -195,8 +269,8 @@ export function MasterMapModel({ onSelectFacility }) {
       {/* Live Animated Highway Traffic */}
       <TrafficCar axis="y" fixedCoord={-32.2} range={[-76, 18]} speed={10.5} color="#FFFFFF" offset={0} />
       <TrafficCar axis="y" fixedCoord={-35.8} range={[-76, 18]} speed={-9.5} color="#092D63" offset={42} />
-      <TrafficCar axis="x" fixedCoord={32.2} range={[-18, 62]} speed={12} color="#CBD5E1" offset={8} />
-      <TrafficCar axis="x" fixedCoord={35.8} range={[-18, 62]} speed={-10.5} color="#F58220" offset={32} />
+      <TrafficCar axis="x" fixedCoord={32.2} range={[-18, 102]} speed={12.5} color="#CBD5E1" offset={8} />
+      <TrafficCar axis="x" fixedCoord={35.8} range={[-18, 102]} speed={-11.0} color="#F58220" offset={52} />
 
       {/* ============================================================
           LIVE DETAILED UNIT 1: GUJAPPA WHEEL ALIGNMENT
@@ -217,7 +291,7 @@ export function MasterMapModel({ onSelectFacility }) {
           onSelectZone={() => onSelectFacility('alignment')}
           onHoverZone={noop}
         />
-        <Html position={[0, 8.6, -2]} center distanceFactor={72}>
+        <Html position={[0, 8.6, -2]} center distanceFactor={72} zIndexRange={[10, 0]}>
           <button
             type="button"
             onClick={() => onSelectFacility('alignment')}
@@ -252,7 +326,7 @@ export function MasterMapModel({ onSelectFacility }) {
           onSelectZone={() => onSelectFacility('accessories-ceramic')}
           onHoverZone={noop}
         />
-        <Html position={[-1, 9.8, 0]} center distanceFactor={78}>
+        <Html position={[-1, 9.8, 0]} center distanceFactor={78} zIndexRange={[10, 0]}>
           <button
             type="button"
             onClick={() => onSelectFacility('accessories-ceramic')}
@@ -269,10 +343,10 @@ export function MasterMapModel({ onSelectFacility }) {
       </group>
 
       {/* ============================================================
-          LIVE DETAILED UNIT 3: GUJAPPA MOTORS (20-Zone Service & Bodyshop)
+          LIVE DETAILED UNIT 3: GUJAPPA MOTORS (shifted East for clean breathing space)
       ============================================================ */}
       <group
-        position={[18, 0, 5.5]}
+        position={[32, 0, 5.5]}
         scale={0.82}
         onClick={(e) => {
           e.stopPropagation();
@@ -287,7 +361,7 @@ export function MasterMapModel({ onSelectFacility }) {
           onSelectZone={() => onSelectFacility('motors')}
           onHoverZone={noop}
         />
-        <Html position={[2, 10.6, -4]} center distanceFactor={74}>
+        <Html position={[2, 10.6, -4]} center distanceFactor={74} zIndexRange={[10, 0]}>
           <button
             type="button"
             onClick={() => onSelectFacility('motors')}

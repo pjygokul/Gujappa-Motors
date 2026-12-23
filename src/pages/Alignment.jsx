@@ -13,6 +13,7 @@ import {
 import { SEO } from '../components/SEO';
 import { SectionHeading } from '../components/SectionHeading';
 import { WhatsAppButton } from '../components/WhatsAppButton';
+import { BranchHoursNote } from '../components/BranchHoursNote';
 import { Gallery } from '../components/Gallery';
 import { EmbeddedVirtualExperience } from '../components/virtual-workshop/EmbeddedVirtualExperience';
 import { getBusinessById, BUSINESS_VERTICALS } from '../data/businesses';
@@ -118,6 +119,7 @@ export function Alignment() {
                 <ArrowRight className="h-4 w-4" />
               </a>
             </motion.div>
+            <BranchHoursNote branchName={business.name} />
           </div>
         </div>
       </section>
@@ -246,9 +248,9 @@ export function Alignment() {
       <EmbeddedVirtualExperience
         facility="alignment"
         title="Explore Our Wheel Alignment Bays in 3D"
-        description="Inspect Tyre Inventory, Office & Customer Lounge, dual 3D Wheel Alignment Bays with laser calibration racks, Car Waiting Areas and Yard along Pudukkottai – Madurai Road."
+        description="Inspect Tyre Inventory, Office & Customer Lounge, 3D Wheel Alignment Bay with laser calibration rack, Wheel Balancing Area, Car Waiting Areas and Yard along Pudukkottai – Madurai Road."
         previewImage="/images/alignment-hero.jpg"
-        highlights={['2 Alignment Bays', 'Tyre Inventory', 'Office & Lounge', 'Car Waiting Area']}
+        highlights={['3D Alignment Bay', 'Wheel Balancing', 'Tyre Inventory', 'Office & Lounge', 'Car Waiting Area']}
       />
 
       {/* Gallery */}

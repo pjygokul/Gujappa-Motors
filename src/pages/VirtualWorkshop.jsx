@@ -19,12 +19,15 @@ import {
   Sparkles,
   Crosshair,
   Map as MapIcon,
+  Clapperboard,
 } from 'lucide-react';
 import { SEO } from '../components/SEO';
 import { Logo } from '../components/Logo';
 import { WorkshopScene } from '../components/virtual-workshop/WorkshopScene';
 import { WorkshopNavigation } from '../components/virtual-workshop/WorkshopNavigation';
 import { WorkshopInfoPanel } from '../components/virtual-workshop/WorkshopInfoPanel';
+import { CinematicOverlay } from '../components/virtual-workshop/CinematicOverlay';
+import { CINEMATIC_TOURS, CINEMATIC_FACILITY_ORDER } from '../data/cinematicTours';
 import {
   WORKSHOP_CONFIG,
   WORKSHOP_ZONES,
@@ -46,10 +49,10 @@ import {
 
 const MASTER_CONFIG = {
   title: 'GUJAPPA Master Campus Map',
-  bounds: { minX: -70, maxX: 80, minZ: -95, maxZ: 55 },
+  bounds: { minX: -70, maxX: 120, minZ: -95, maxZ: 65 },
   defaultCamera: {
-    position: [-2, 128, 108],
-    target: [0, 0, -14],
+    position: [16, 134, 122],
+    target: [18, 0, -8],
   },
   walkthroughStart: {
     position: [0, 1.75, 34],
@@ -128,15 +131,15 @@ const FACILITIES = {
     badge: '8 Blueprint Zones',
     heading: 'EXPLORE WHEEL ALIGNMENT & TYRES',
     subheading:
-      'Tour our Pudukkottai – Madurai Road alignment facility featuring Tyre Inventory, Office & Customer Lounge, dual 3D Wheel Alignment Bays, Car Waiting Areas and Yard.',
+      'Tour our Pudukkottai – Madurai Road alignment facility featuring Tyre Inventory, Office & Customer Lounge, 3D Wheel Alignment Bay, Wheel Balancing Area, Car Waiting Areas and Yard.',
     config: ALIGNMENT_CONFIG,
     zones: ALIGNMENT_ZONES,
     groups: ALIGNMENT_GROUPS,
     obstacles: ALIGNMENT_WALKTHROUGH_OBSTACLES,
     previewImage: '/images/alignment-hero.jpg',
     stats: [
-      { value: '2', label: '3D Alignment Bays' },
-      { value: '1', label: 'Tyre Inventory' },
+      { value: '1', label: '3D Alignment Bay' },
+      { value: '1', label: 'Wheel Balancing Area' },
       { value: '2', label: 'Waiting Zones' },
       { value: '8', label: 'Mapped Zones' },
     ],
@@ -159,43 +162,148 @@ export function VirtualWorkshop() {
   const [hoveredZoneId, setHoveredZoneId] = useState(null);
   const [showLabels, setShowLabels] = useState(true);
   const [showRoof, setShowRoof] = useState(false);
-  const [navOpen, setNavOpen] = useState(true);
+  const [navOpen, setNavOpen] = useState(
+    () => (typeof window !== 'undefined' ? window.innerWidth >= 768 : false)
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [resetNonce, setResetNonce] = useState(0);
   const [pointerLockTick, setPointerLockTick] = useState(0);
+  const [cinematicActive, setCinematicActive] = useState(
+    () => searchParams.get('cinematic') === '1'
+  );
+  const [cinematicPaused, setCinematicPaused] = useState(false);
+  const [cinematicIndex, setCinematicIndex] = useState(0);
+  const [cinematicAutoChain, setCinematicAutoChain] = useState(true);
 
   useEffect(() => {
     const param = searchParams.get('facility');
-    if (param && FACILITIES[param]) {
+    const wantCinematic = searchParams.get('cinematic') === '1';
+    if (param && FACILITIES[param] && param !== facilityId) {
       setFacilityId(param);
       setSelectedZoneId(null);
       setHoveredZoneId(null);
       setMode('orbit');
+      setCinematicIndex(0);
       setResetNonce((n) => n + 1);
     }
-  }, [searchParams]);
+    if (wantCinematic) {
+      setMode('orbit');
+      setSelectedZoneId(null);
+      setNavOpen(false);
+      setCinematicActive(true);
+      setCinematicPaused(false);
+    }
+  }, [searchParams, facilityId]);
 
   const activeFacility = FACILITIES[facilityId];
   const isMaster = facilityId === 'master';
+  const cinematicStops = CINEMATIC_TOURS[facilityId] || [];
+  const currentCinematicStop =
+    cinematicStops[cinematicIndex] || cinematicStops[0] || null;
   const selectedZone = selectedZoneId
     ? activeFacility.zones.find((z) => z.id === selectedZoneId) || null
     : null;
 
-  const switchFacility = (nextId) => {
+  const switchFacility = (nextId, keepCinematic = false) => {
     if (!FACILITIES[nextId]) return;
     setFacilityId(nextId);
     setLaunched(true);
     setSelectedZoneId(null);
     setHoveredZoneId(null);
     setMode('orbit');
+    setCinematicIndex(0);
+    if (!keepCinematic) {
+      setCinematicActive(false);
+      setCinematicPaused(false);
+    } else {
+      setCinematicActive(true);
+      setCinematicPaused(false);
+      setNavOpen(false);
+    }
     setResetNonce((n) => n + 1);
-    setSearchParams({ facility: nextId }, { replace: true });
+    setSearchParams(
+      keepCinematic ? { facility: nextId, cinematic: '1' } : { facility: nextId },
+      { replace: true }
+    );
     window.setTimeout(() => {
       containerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
   };
 
+  const startCinematic = () => {
+    setMode('orbit');
+    setLaunched(true);
+    setSelectedZoneId(null);
+    setHoveredZoneId(null);
+    setNavOpen(false);
+    setCinematicIndex(0);
+    setCinematicPaused(false);
+    setCinematicActive(true);
+    window.setTimeout(() => {
+      containerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const stopCinematic = () => {
+    setCinematicActive(false);
+    setCinematicPaused(false);
+    setResetNonce((n) => n + 1);
+    if (searchParams.get('cinematic')) {
+      setSearchParams({ facility: facilityId }, { replace: true });
+    }
+  };
+
+  const handleCinematicNext = () => {
+    if (cinematicStops.length === 0) return;
+    if (cinematicIndex < cinematicStops.length - 1) {
+      setCinematicIndex((i) => i + 1);
+      return;
+    }
+    if (cinematicAutoChain) {
+      const orderIdx = CINEMATIC_FACILITY_ORDER.indexOf(facilityId);
+      const nextFacilityId =
+        CINEMATIC_FACILITY_ORDER[(orderIdx + 1) % CINEMATIC_FACILITY_ORDER.length];
+      switchFacility(nextFacilityId, true);
+    } else {
+      setCinematicIndex(0);
+    }
+  };
+
+  const handleCinematicPrev = () => {
+    if (cinematicStops.length === 0) return;
+    setCinematicIndex((i) => (i - 1 + cinematicStops.length) % cinematicStops.length);
+  };
+
+  const handleOpenZoneFromCinematic = (zoneId) => {
+    setCinematicActive(false);
+    setCinematicPaused(false);
+    setMode('orbit');
+    setSelectedZoneId(zoneId);
+  };
+
+  // Auto-advance timer for Cinematic Mode
+  useEffect(() => {
+    if (!cinematicActive || cinematicPaused || !currentCinematicStop) return;
+    const ms = currentCinematicStop.durationMs || 4800;
+    const timer = window.setTimeout(() => {
+      if (cinematicIndex < cinematicStops.length - 1) {
+        setCinematicIndex((i) => i + 1);
+      } else if (cinematicAutoChain) {
+        const orderIdx = CINEMATIC_FACILITY_ORDER.indexOf(facilityId);
+        const nextFacilityId =
+          CINEMATIC_FACILITY_ORDER[(orderIdx + 1) % CINEMATIC_FACILITY_ORDER.length];
+        switchFacility(nextFacilityId, true);
+      } else {
+        setCinematicIndex(0);
+      }
+    }, ms);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cinematicActive, cinematicPaused, cinematicIndex, facilityId, cinematicAutoChain]);
+
   const launchMode = (targetMode) => {
+    setCinematicActive(false);
+    setCinematicPaused(false);
     setMode(targetMode);
     setLaunched(true);
     if (targetMode === 'walkthrough') {
@@ -210,12 +318,19 @@ export function VirtualWorkshop() {
   };
 
   const handleSelectZone = (zoneId) => {
+    setCinematicActive(false);
+    setCinematicPaused(false);
     setMode('orbit');
     setLaunched(true);
     setSelectedZoneId(zoneId);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setNavOpen(false);
+    }
   };
 
   const handleResetOverview = () => {
+    setCinematicActive(false);
+    setCinematicPaused(false);
     setMode('orbit');
     setSelectedZoneId(null);
     setResetNonce((n) => n + 1);
@@ -306,26 +421,36 @@ export function VirtualWorkshop() {
                 {activeFacility.subheading}
               </p>
 
-              {!isMaster && (
-                <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => switchFacility('master')}
-                    className="btn-outline-light"
-                  >
-                    <MapIcon className="h-4 w-4" />
-                    <span>Back to Master Map</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchMode('walkthrough')}
-                    className="btn-primary"
-                  >
-                    <Footprints className="h-4 w-4" />
-                    <span>Start Virtual Walkthrough</span>
-                  </button>
-                </div>
-              )}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={startCinematic}
+                  className="btn-primary"
+                >
+                  <Clapperboard className="h-4 w-4" />
+                  <span>Cinematic Mode</span>
+                </button>
+                {!isMaster && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => switchFacility('master')}
+                      className="btn-outline-light"
+                    >
+                      <MapIcon className="h-4 w-4" />
+                      <span>Back to Master Map</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchMode('walkthrough')}
+                      className="btn-outline-light"
+                    >
+                      <Footprints className="h-4 w-4" />
+                      <span>Start Virtual Walkthrough</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="hidden rounded-xl border border-white/15 bg-white/5 p-5 backdrop-blur-sm lg:col-span-4 lg:block">
@@ -371,9 +496,29 @@ export function VirtualWorkshop() {
               resetNonce={resetNonce}
               touchInputRef={touchInputRef}
               requestPointerLock={pointerLockTick}
+              cinematicActive={cinematicActive}
+              cinematicPaused={cinematicPaused}
+              cinematicStop={currentCinematicStop}
             />
 
-            {!isMaster && (
+            <CinematicOverlay
+              active={cinematicActive}
+              facilityLabel={activeFacility.shortLabel}
+              stops={cinematicStops}
+              currentIndex={cinematicIndex}
+              paused={cinematicPaused}
+              autoChain={cinematicAutoChain}
+              onTogglePause={() => setCinematicPaused((p) => !p)}
+              onPrev={handleCinematicPrev}
+              onNext={handleCinematicNext}
+              onJumpTo={(idx) => setCinematicIndex(idx)}
+              onToggleAutoChain={() => setCinematicAutoChain((c) => !c)}
+              onEnterFacility={(nextId) => switchFacility(nextId, true)}
+              onOpenZone={handleOpenZoneFromCinematic}
+              onExit={stopCinematic}
+            />
+
+            {!isMaster && !cinematicActive && (
               <>
                 <WorkshopNavigation
                   zones={activeFacility.zones}
@@ -392,18 +537,28 @@ export function VirtualWorkshop() {
               </>
             )}
 
-            {/* Top-Right Compact Toolbar */}
-            <div className="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-2">
-              {!isMaster && (
+            {/* Top-Right Compact Toolbar (single scrollable row on mobile, never covers drawer close button) */}
+            {!cinematicActive && (
+              <div className="absolute left-3 right-3 top-3 z-20 flex flex-nowrap items-center justify-start gap-2 overflow-x-auto pb-1 sm:left-auto sm:flex-wrap sm:justify-end sm:overflow-visible sm:pb-0 [&_button]:shrink-0">
                 <button
                   type="button"
-                  onClick={() => switchFacility('master')}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#F58220] px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] text-white shadow-md transition-colors hover:bg-[#DA6800]"
+                  onClick={startCinematic}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#F58220] px-3 py-2 font-heading text-[10px] font-bold uppercase tracking-[0.08em] text-white shadow-md transition-colors hover:bg-[#DA6800]"
                 >
-                  <MapIcon className="h-3.5 w-3.5" />
-                  <span>Master Map</span>
+                  <Clapperboard className="h-3.5 w-3.5" />
+                  <span>Cinematic</span>
                 </button>
-              )}
+
+                {!isMaster && (
+                  <button
+                    type="button"
+                    onClick={() => switchFacility('master')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#092D63]/92 px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] text-white shadow-md backdrop-blur-md transition-colors hover:bg-[#F58220]"
+                  >
+                    <MapIcon className="h-3.5 w-3.5" />
+                    <span>Master Map</span>
+                  </button>
+                )}
 
               <button
                 type="button"
@@ -489,17 +644,20 @@ export function VirtualWorkshop() {
                   <span className="hidden sm:inline">Exit</span>
                 </button>
               )}
-            </div>
+              </div>
+            )}
 
             {mode === 'orbit' ? (
-              <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-white/25 bg-[#092D63]/88 px-4 py-1.5 font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md md:flex">
-                <MousePointerClick className="h-3.5 w-3.5 text-[#F58220]" />
-                <span>
-                  {isMaster
-                    ? 'Click Any GUJAPPA Unit to Enter Its 3D Virtual Experience'
-                    : 'Drag to Rotate · Scroll to Zoom · Click Any Zone to Explore'}
-                </span>
-              </div>
+              !cinematicActive && (
+                <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-white/25 bg-[#092D63]/88 px-4 py-1.5 font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md md:flex">
+                  <MousePointerClick className="h-3.5 w-3.5 text-[#F58220]" />
+                  <span>
+                    {isMaster
+                      ? 'Click Any GUJAPPA Unit to Enter Its 3D Virtual Experience'
+                      : 'Drag to Rotate · Scroll to Zoom · Click Any Zone to Explore'}
+                  </span>
+                </div>
+              )
             ) : (
               <>
                 <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full border border-white/20 bg-[#092D63]/90 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-white backdrop-blur-md">
@@ -587,7 +745,7 @@ export function VirtualWorkshop() {
                     id: 'alignment',
                     num: '03',
                     title: 'GUJAPPA WHEEL ALIGNMENT',
-                    desc: '8-zone alignment facility with Tyre Inventory, Office & Customer Lounge, dual 3D Wheel Alignment Bays, Car Waiting Areas and Yard.',
+                    desc: '8-zone alignment facility with Tyre Inventory, Office & Customer Lounge, 3D Wheel Alignment Bay, Wheel Balancing Area, Car Waiting Areas and Yard.',
                     img: '/images/alignment-hero.jpg',
                   },
                 ].map((unit) => (

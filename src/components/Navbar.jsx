@@ -5,6 +5,7 @@ import { ChevronDown, Menu, X, MessageCircle, ArrowRight } from 'lucide-react';
 import { Logo } from './Logo';
 import { BUSINESS_VERTICALS } from '../data/businesses';
 import { buildWhatsAppUrl } from '../data/contact';
+import { useWhatsApp } from '../context/WhatsAppContext';
 import { useScrollPosition } from '../hooks/useScrollPosition';
 
 const BUSINESS_ROUTES = ['/businesses', '/motors', '/accessories', '/alignment', '/nano-ceramic'];
@@ -15,6 +16,7 @@ export function Navbar() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileBusinessOpen, setMobileBusinessOpen] = useState(true);
+  const { activeBusiness, openWhatsAppPicker } = useWhatsApp();
   const dropdownRef = useRef(null);
 
   const isBusinessesActive = BUSINESS_ROUTES.includes(pathname);
@@ -239,15 +241,26 @@ export function Navbar() {
 
         {/* Desktop CTA + Mobile Toggle */}
         <div className="flex items-center gap-3">
-          <a
-            href={buildWhatsAppUrl()}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden items-center gap-2 rounded-md bg-gujappa-orange px-4 py-2.5 font-heading text-[11px] font-semibold uppercase tracking-[0.1em] text-white shadow-sm transition-all duration-200 hover:bg-gujappa-orange-hover hover:shadow-cta lg:inline-flex"
-          >
-            <MessageCircle className="h-3.5 w-3.5" strokeWidth={2.2} />
-            <span>WhatsApp Enquiry</span>
-          </a>
+          {activeBusiness ? (
+            <a
+              href={buildWhatsAppUrl({ branch: activeBusiness })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden items-center gap-2 rounded-md bg-gujappa-orange px-4 py-2.5 font-heading text-[11px] font-semibold uppercase tracking-[0.1em] text-white shadow-sm transition-all duration-200 hover:bg-gujappa-orange-hover hover:shadow-cta lg:inline-flex"
+            >
+              <MessageCircle className="h-3.5 w-3.5" strokeWidth={2.2} />
+              <span>WhatsApp Enquiry</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={openWhatsAppPicker}
+              className="hidden items-center gap-2 rounded-md bg-gujappa-orange px-4 py-2.5 font-heading text-[11px] font-semibold uppercase tracking-[0.1em] text-white shadow-sm transition-all duration-200 hover:bg-gujappa-orange-hover hover:shadow-cta lg:inline-flex"
+            >
+              <MessageCircle className="h-3.5 w-3.5" strokeWidth={2.2} />
+              <span>WhatsApp Enquiry</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -364,15 +377,30 @@ export function Navbar() {
               ))}
 
               <div className="mt-6 border-t border-gujappa-border pt-6">
-                <a
-                  href={buildWhatsAppUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-primary w-full justify-center"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>WhatsApp Enquiry</span>
-                </a>
+                {activeBusiness ? (
+                  <a
+                    href={buildWhatsAppUrl({ branch: activeBusiness })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMobileOpen(false)}
+                    className="btn-primary w-full justify-center"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>WhatsApp Enquiry</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      openWhatsAppPicker();
+                    }}
+                    className="btn-primary w-full justify-center"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>WhatsApp Enquiry</span>
+                  </button>
+                )}
                 <p className="mt-3 text-center text-xs text-gujappa-muted">
                   Pudukkottai, Tamil Nadu, India
                 </p>

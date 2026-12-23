@@ -46,6 +46,9 @@ export function WorkshopScene({
   resetNonce,
   touchInputRef,
   requestPointerLock,
+  cinematicActive = false,
+  cinematicPaused = false,
+  cinematicStop = null,
 }) {
   const controlsRef = useRef(null);
   const cleanupRef = useRef(null);
@@ -64,7 +67,7 @@ export function WorkshopScene({
   }
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative isolate z-0 h-full w-full overflow-hidden">
       {contextLost && (
         <div className="absolute inset-0 z-40">
           <WebGLFallback />
@@ -81,7 +84,7 @@ export function WorkshopScene({
             position: config.defaultCamera.position,
             fov: 42,
             near: 0.25,
-            far: 420,
+            far: 480,
           }}
           gl={{
             antialias: true,
@@ -107,7 +110,7 @@ export function WorkshopScene({
           className="h-full w-full"
         >
           <color attach="background" args={['#E2EBF4']} />
-          <fog attach="fog" args={['#E2EBF4', 190, 380]} />
+          <fog attach="fog" args={['#E2EBF4', 220, 440]} />
 
           <ambientLight intensity={0.68} />
           <hemisphereLight args={['#F8FAFC', '#64748B', 0.65]} />
@@ -158,20 +161,26 @@ export function WorkshopScene({
           {facility !== 'master' && (
             <WorkshopHotspots
               zones={zones}
-              visible={showLabels && mode === 'orbit'}
+              visible={showLabels && mode === 'orbit' && !cinematicActive}
               selectedZoneId={selectedZoneId}
               hoveredZoneId={hoveredZoneId}
               onSelectZone={onSelectZone}
             />
           )}
 
-          <WorkshopControls controlsRef={controlsRef} enabled={mode === 'orbit'} />
+          <WorkshopControls
+            controlsRef={controlsRef}
+            enabled={mode === 'orbit' && (!cinematicActive || cinematicPaused)}
+          />
           <WorkshopCamera
             config={config}
             targetZone={selectedZone}
             mode={mode}
             controlsRef={controlsRef}
             resetNonce={resetNonce}
+            cinematicActive={cinematicActive}
+            cinematicPaused={cinematicPaused}
+            cinematicStop={cinematicStop}
           />
 
           <FirstPersonControls

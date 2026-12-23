@@ -263,8 +263,8 @@ export const ACCESSORIES_STUDIO_ZONES = [
   {
     id: 'car-wash-top',
     number: '11',
-    name: 'Car Wash Area – 2 Bays (North)',
-    shortName: 'Car Wash (2 Bays)',
+    name: 'Car Wash Area – 2 Bays (A)',
+    shortName: 'Car Wash A (2 Bays)',
     group: 'wash',
     bays: 2,
     center: [-14.5, 0, 11.25],
@@ -284,8 +284,8 @@ export const ACCESSORIES_STUDIO_ZONES = [
   {
     id: 'car-wash-bottom',
     number: '12',
-    name: 'Car Wash Area – 2 Bays (South)',
-    shortName: 'Car Wash (2 Bays)',
+    name: 'Car Wash Area – 2 Bays (B)',
+    shortName: 'Car Wash B (2 Bays)',
     group: 'wash',
     bays: 2,
     center: [-14.5, 0, 17.75],
@@ -396,7 +396,7 @@ export const ACCESSORIES_STUDIO_ZONES = [
     cameraTarget: [10, 1.2, 23.5],
     labelY: 4.4,
     description:
-      'Row of 5 dedicated finishing and interior cleaning bays along the southern edge of the Car Wash wing.',
+      'Row of 5 dedicated finishing and interior cleaning bays along the outer edge of the Car Wash wing.',
     services: ['5-bay finishing line', 'Interior vacuum & dressing', 'Quick wipe-down'],
     mediaFolder: '/media/car-cleaning-5bay/',
     photos: [{ src: '/media/car-cleaning-5bay/photo-1.jpg', caption: '5-Bay Cleaning Strip (Placeholder)' }],
@@ -446,8 +446,8 @@ export const ACCESSORIES_STUDIO_ZONES = [
   {
     id: 'south-road',
     number: '20',
-    name: 'Road (South Frontage)',
-    shortName: 'South Road',
+    name: 'Frontage Road',
+    shortName: 'Frontage Road',
     group: 'wash',
     center: [2, 0, 30.2],
     size: [62, 6.4],
@@ -456,8 +456,8 @@ export const ACCESSORIES_STUDIO_ZONES = [
     cameraTarget: [2, 0, 30.2],
     labelY: 2.6,
     description:
-      'Horizontal south frontage road running below the Car Wash & Bike wing and curving directly into Pudukkottai – Madurai Road.',
-    services: ['South road frontage', 'Corner junction access'],
+      'Horizontal frontage road running beside the Car Wash & Bike wing and curving directly into Pudukkottai – Madurai Road.',
+    services: ['Road frontage access', 'Corner junction access'],
     mediaFolder: '/media/road/',
     photos: [],
     videos: [],

@@ -24,7 +24,7 @@ export const ALIGNMENT_CONFIG = {
 
 export const ALIGNMENT_GROUPS = [
   { id: 'all', label: 'All Zones' },
-  { id: 'alignment', label: 'Alignment Bays' },
+  { id: 'alignment', label: 'Alignment & Balancing' },
   { id: 'tyres', label: 'Tyres & Ops' },
   { id: 'waiting', label: 'Waiting & Yard' },
 ];
@@ -73,8 +73,8 @@ export const ALIGNMENT_ZONES = [
   {
     id: 'alignment-bay-1',
     number: '03',
-    name: 'Alignment Bay (North)',
-    shortName: 'Alignment Bay 1',
+    name: '3D Wheel Alignment Bay',
+    shortName: '3D Alignment Bay',
     group: 'alignment',
     center: [-0.5, 0, -10],
     size: [15, 12],
@@ -86,15 +86,15 @@ export const ALIGNMENT_ZONES = [
       'Computerised 3D wheel alignment bay equipped with a flush scissor rack, precision wheel target sensors and calibration console.',
     services: ['3D wheel alignment', 'Camber, caster & toe calibration', 'Alignment inspection'],
     mediaFolder: '/media/alignment-bay-1/',
-    photos: [{ src: '/media/alignment-bay-1/photo-1.jpg', caption: '3D Alignment Bay 1 (Placeholder)' }],
+    photos: [{ src: '/media/alignment-bay-1/photo-1.jpg', caption: '3D Wheel Alignment Bay (Placeholder)' }],
     videos: [],
     branch: 'GUJAPPA WHEEL ALIGNMENT',
   },
   {
     id: 'alignment-bay-2',
     number: '04',
-    name: 'Alignment Bay (South)',
-    shortName: 'Alignment Bay 2',
+    name: 'Wheel Balancing Area',
+    shortName: 'Wheel Balancing',
     group: 'alignment',
     center: [-0.5, 0, 2],
     size: [15, 12],
@@ -103,17 +103,17 @@ export const ALIGNMENT_ZONES = [
     cameraTarget: [-0.5, 1.3, 2],
     labelY: 5.0,
     description:
-      'Second full-size 3D wheel alignment and tyre service bay providing fast turnaround alongside Alignment Bay 1.',
-    services: ['3D wheel alignment', 'Tyre-related services', 'Steering & wear inspection'],
+      'Dedicated wheel balancing and tyre service bay equipped with computerised balancing machines for smooth, vibration-free driving.',
+    services: ['Computerised wheel balancing', 'Dynamic & static weight calibration', 'Tyre & steering inspection'],
     mediaFolder: '/media/alignment-bay-2/',
-    photos: [{ src: '/media/alignment-bay-2/photo-1.jpg', caption: '3D Alignment Bay 2 (Placeholder)' }],
+    photos: [{ src: '/media/alignment-bay-2/photo-1.jpg', caption: 'Wheel Balancing Area (Placeholder)' }],
     videos: [],
     branch: 'GUJAPPA WHEEL ALIGNMENT',
   },
   {
     id: 'car-waiting-north',
     number: '05',
-    name: 'Car Waiting Area (North)',
+    name: 'Car Waiting Area 1',
     shortName: 'Waiting Area 1',
     group: 'waiting',
     center: [14.5, 0, -10],
@@ -123,7 +123,7 @@ export const ALIGNMENT_ZONES = [
     cameraTarget: [14.5, 1.2, -10],
     labelY: 4.4,
     description:
-      'Organized waiting bays positioned alongside the Alignment Bays and facing Pudukkottai – Madurai Road.',
+      'Organized waiting bays positioned alongside the Alignment & Balancing bays and facing Pudukkottai – Madurai Road.',
     services: ['Pre-alignment intake bays', 'Organized queue staging'],
     mediaFolder: '/media/alignment-waiting/',
     photos: [{ src: '/media/alignment-waiting/photo-1.jpg', caption: 'Car Waiting Area (Placeholder)' }],
@@ -133,7 +133,7 @@ export const ALIGNMENT_ZONES = [
   {
     id: 'car-waiting-south',
     number: '06',
-    name: 'Car Waiting Area (South)',
+    name: 'Car Waiting Area 2',
     shortName: 'Waiting Area 2',
     group: 'waiting',
     center: [14.5, 0, 2],
@@ -143,8 +143,8 @@ export const ALIGNMENT_ZONES = [
     cameraTarget: [14.5, 1.2, 2],
     labelY: 4.4,
     description:
-      'South waiting bays directly connecting the Car Waiting zone with the front Yard and Pudukkottai – Madurai Road.',
-    services: ['Post-alignment staging', 'Easy road exit'],
+      'Waiting bays directly connecting the Car Waiting zone with the open Yard and Pudukkottai – Madurai Road.',
+    services: ['Post-service staging', 'Easy road exit'],
     mediaFolder: '/media/alignment-waiting/',
     photos: [{ src: '/media/alignment-waiting/photo-2.jpg', caption: 'Waiting Bays (Placeholder)' }],
     videos: [],
@@ -163,7 +163,7 @@ export const ALIGNMENT_ZONES = [
     cameraTarget: [0, 0.8, 12],
     labelY: 3.4,
     description:
-      'Full-width southern open Yard giving vehicles ample turning radius and staging space before entering the Alignment Bays.',
+      'Full-width open Yard giving vehicles ample turning radius and staging space before entering the Alignment & Balancing bays.',
     services: ['Open vehicle turning yard', 'Customer entry & exit apron'],
     mediaFolder: '/media/alignment-yard/',
     photos: [{ src: '/media/alignment-yard/photo-1.jpg', caption: 'Alignment Yard (Placeholder)' }],

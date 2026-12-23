@@ -1,12 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Mail, Clock, MessageCircle, ArrowUpRight } from 'lucide-react';
+import { MapPin, Phone, Clock, MessageCircle, ArrowUpRight } from 'lucide-react';
 import { Logo } from './Logo';
 import { BUSINESS_VERTICALS } from '../data/businesses';
-import { CONTACT_CONFIG, buildWhatsAppUrl } from '../data/contact';
+import { CONTACT_CONFIG, BRANCH_CONTACTS, buildWhatsAppUrl } from '../data/contact';
+import { useWhatsApp } from '../context/WhatsAppContext';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
+  const { activeBusiness, openWhatsAppPicker } = useWhatsApp();
 
   return (
     <footer className="bg-automotive-grid relative bg-gujappa-navy text-white">
@@ -25,15 +27,26 @@ export function Footer() {
               alignment precision and paint protection under one unified brand.
             </p>
 
-            <a
-              href={buildWhatsAppUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-6 inline-flex items-center gap-2 rounded-md bg-gujappa-orange px-5 py-3 font-heading text-[11px] font-semibold uppercase tracking-[0.11em] text-white transition-all duration-200 hover:bg-gujappa-orange-hover"
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span>Chat on WhatsApp</span>
-            </a>
+            {activeBusiness ? (
+              <a
+                href={buildWhatsAppUrl({ branch: activeBusiness })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 inline-flex items-center gap-2 rounded-md bg-gujappa-orange px-5 py-3 font-heading text-[11px] font-semibold uppercase tracking-[0.11em] text-white transition-all duration-200 hover:bg-gujappa-orange-hover"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>Chat on WhatsApp</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={openWhatsAppPicker}
+                className="mt-6 inline-flex items-center gap-2 rounded-md bg-gujappa-orange px-5 py-3 font-heading text-[11px] font-semibold uppercase tracking-[0.11em] text-white transition-all duration-200 hover:bg-gujappa-orange-hover"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>Chat on WhatsApp</span>
+              </button>
+            )}
           </div>
 
           {/* Our Businesses */}
@@ -110,23 +123,44 @@ export function Footer() {
                   {CONTACT_CONFIG.addressLine2}
                 </span>
               </li>
-              <li className="flex items-center gap-3">
-                <Phone className="h-4 w-4 shrink-0 text-gujappa-orange" />
-                <span>{CONTACT_CONFIG.phoneDisplay}</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <Mail className="h-4 w-4 shrink-0 text-gujappa-orange" />
-                <span>{CONTACT_CONFIG.emailDisplay}</span>
+              <li className="flex items-start gap-3">
+                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-gujappa-orange" />
+                <div className="space-y-2 text-xs">
+                  {BRANCH_CONTACTS.map((group) => (
+                    <div key={group.id}>
+                      <span className="block font-heading font-semibold text-white">
+                        {group.label}
+                      </span>
+                      <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+                        {group.phones.map((phone) => (
+                          <a
+                            key={phone.raw}
+                            href={`tel:+${phone.raw}`}
+                            className="text-slate-300 transition-colors hover:text-gujappa-orange"
+                          >
+                            {phone.display}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </li>
               <li className="flex items-start gap-3">
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gujappa-orange" />
-                <span>{CONTACT_CONFIG.businessHours}</span>
+                <div className="space-y-0.5 text-xs">
+                  <p>{CONTACT_CONFIG.hoursMonSat}</p>
+                  <p>{CONTACT_CONFIG.hoursSunday}</p>
+                  <p className="font-semibold text-gujappa-orange">
+                    {CONTACT_CONFIG.hoursMotorsSunday}
+                  </p>
+                </div>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Social placeholders + Copyright bar */}
+        {/* Social links + Copyright bar */}
         <div className="mt-14 flex flex-col gap-5 border-t border-white/12 pt-8 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-400">
             &copy; {currentYear} {CONTACT_CONFIG.brandName}. All rights reserved.{' '}
@@ -141,7 +175,7 @@ export function Footer() {
                 onClick={(e) => {
                   if (social.href === '#') e.preventDefault();
                 }}
-                aria-label={`${social.label} placeholder`}
+                aria-label={social.label}
                 className="rounded border border-white/15 px-3 py-1.5 font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-300 transition-colors hover:border-gujappa-orange hover:text-gujappa-orange"
               >
                 {social.label}

@@ -10,6 +10,7 @@ import {
 import { SEO } from '../components/SEO';
 import { SectionHeading } from '../components/SectionHeading';
 import { WhatsAppButton } from '../components/WhatsAppButton';
+import { BranchHoursNote } from '../components/BranchHoursNote';
 import { Gallery } from '../components/Gallery';
 import { EmbeddedVirtualExperience } from '../components/virtual-workshop/EmbeddedVirtualExperience';
 import { getBusinessById, BUSINESS_VERTICALS } from '../data/businesses';
@@ -111,6 +112,7 @@ export function NanoCeramic() {
                 <ArrowRight className="h-4 w-4" />
               </a>
             </motion.div>
+            <BranchHoursNote branchName={business.name} />
           </div>
         </div>
       </section>

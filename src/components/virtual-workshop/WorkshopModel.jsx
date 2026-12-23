@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
+import { AnimatedPerson, WalkingPerson } from './AnimatedPeople';
 import { WORKSHOP_CONFIG, WORKSHOP_ZONES } from '../../data/workshopZones';
 import {
   createConcreteTexture,
@@ -194,6 +195,49 @@ function BlueprintWall({ position, size, color = '#E2E8F0', height = 4.2, opacit
   );
 }
 
+/** Framed translucent tempered glass partition for workshop bay separations. */
+function GlassPartition({ position, size, height = 3.0 }) {
+  const isHorizontal = size[0] >= size[1];
+  const length = isHorizontal ? size[0] : size[1];
+  const mullionCount = Math.max(2, Math.floor(length / 4.2));
+
+  return (
+    <group
+      position={[position[0], 0, position[1]]}
+      rotation={[0, isHorizontal ? 0 : Math.PI / 2, 0]}
+    >
+      <mesh position={[0, height / 2, 0]}>
+        <boxGeometry args={[length - 0.1, height - 0.26, 0.08]} />
+        <meshStandardMaterial
+          color="#BAE6FD"
+          transparent
+          opacity={0.34}
+          metalness={0.35}
+          roughness={0.08}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh position={[0, 0.11, 0]}>
+        <boxGeometry args={[length, 0.22, 0.18]} />
+        <meshStandardMaterial color={NAVY} metalness={0.5} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, height - 0.08, 0]}>
+        <boxGeometry args={[length, 0.16, 0.16]} />
+        <meshStandardMaterial color={NAVY} metalness={0.55} roughness={0.35} />
+      </mesh>
+      {Array.from({ length: mullionCount + 1 }).map((_, idx) => {
+        const mx = -length / 2 + (idx / mullionCount) * length;
+        return (
+          <mesh key={idx} position={[mx, height / 2, 0]}>
+            <boxGeometry args={[0.09, height, 0.14]} />
+            <meshStandardMaterial color="#1E293B" metalness={0.6} roughness={0.35} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 function Tree({ position }) {
   return (
     <group position={position}>
@@ -383,7 +427,7 @@ export function WorkshopModel({
       {/* ============================================================
           02 — TINKERING AREA – 10 BAYS (West vertical strip: X -30..-23, Z -21..-4)
       ============================================================ */}
-      <BlueprintWall position={[-23, -12.5]} size={[0.32, 17]} color="#94A3B8" height={3.4} />
+      <GlassPartition position={[-23, -12.5]} size={[0.18, 17]} height={3.4} />
       {[-19.2, -15.8, -12.4, -9.0, -5.6].map((tz, i) => (
         <React.Fragment key={`tink-${i}`}>
           <Vehicle
@@ -561,7 +605,7 @@ export function WorkshopModel({
           09 — CAR CLEANING BAY (Right vertical wing: X +20..+30, Z -5..+18)
       ============================================================ */}
       <group position={[25, 0, 6.5]}>
-        <BlueprintWall position={[-4.85, 0]} size={[0.3, 23]} color="#94A3B8" height={2.8} />
+        <GlassPartition position={[-4.85, 0]} size={[0.18, 23]} height={2.8} />
         {[-7, 0, 7].map((cz, i) => (
           <Vehicle
             key={`clean-${i}`}
@@ -576,8 +620,8 @@ export function WorkshopModel({
       {/* ============================================================
           10, 11, 12 — LOWER-MIDDLE HEADER STRIP (Z +9..+12)
       ============================================================ */}
-      {/* Divider along Z = +9 */}
-      <BlueprintWall position={[-9.5, 9]} size={[41, 0.22]} color="#1E293B" height={1.8} />
+      {/* Divider along Z = +9 (Glass Partition) */}
+      <GlassPartition position={[-9.5, 9]} size={[41, 0.18]} height={1.8} />
       {/* 12 — Car Wash Ramp (Elevated steel dual-rail ramp at X +3..+11, Z +10.5) */}
       <group position={[7, 0, 10.5]}>
         <mesh position={[-1.0, 0.45, 0]} castShadow>
@@ -598,10 +642,10 @@ export function WorkshopModel({
       {/* ============================================================
           13..17 — MAIN LOWER SERVICE ROW (Z +12..+18)
       ============================================================ */}
-      <BlueprintWall position={[-9.5, 12]} size={[41, 0.28]} color="#1E293B" height={2.4} />
-      {/* Vertical bay separators */}
+      <GlassPartition position={[-9.5, 12]} size={[41, 0.18]} height={2.4} />
+      {/* Vertical glass bay separators */}
       {[-18, -11, -4, 3, 11].map((px) => (
-        <BlueprintWall key={`sep-${px}`} position={[px, 15]} size={[0.25, 6]} color="#64748B" height={2.8} />
+        <GlassPartition key={`sep-${px}`} position={[px, 15]} size={[0.18, 6]} height={2.8} />
       ))}
 
       {/* 13 Alloy Wheel & Wheel Cup */}
@@ -660,7 +704,7 @@ export function WorkshopModel({
           18 — DELIVERY AREA (Full-width front canopy: X -30..+30, Z +18..+23.6)
       ============================================================ */}
       <group position={[0, 0, 20.8]}>
-        <BlueprintWall position={[-7.5, -2.75]} size={[45, 0.28]} color={NAVY} height={3.6} />
+        <GlassPartition position={[-7.5, -2.75]} size={[45, 0.18]} height={3.2} />
         {/* Canopy roof along front */}
         <mesh position={[0, 4.05, 0]} castShadow receiveShadow>
           <boxGeometry args={[60, 0.32, 5.4]} />
@@ -722,6 +766,47 @@ export function WorkshopModel({
           <Tree position={[tx, 0, -10]} />
         </React.Fragment>
       ))}
+
+      {/* ============================================================
+          LIVE ANIMATED TECHNICIANS, ADVISORS & CUSTOMERS (MOTORS)
+      ============================================================ */}
+      {/* Car Service Bay technicians wrenching & inspecting vehicles */}
+      <AnimatedPerson position={[-5.5, 0, -6.4]} rotationY={Math.PI} role="worker" action="inspect" phase={0.2} />
+      <AnimatedPerson position={[1.8, 0, -8.8]} rotationY={-Math.PI / 2} role="worker" action="wrench" phase={1.1} />
+      <AnimatedPerson position={[7.4, 0, -3.5]} rotationY={-Math.PI / 2} role="worker" action="wrench" phase={2.3} />
+      <AnimatedPerson position={[11, 0, 3.6]} rotationY={Math.PI} role="worker" action="inspect" phase={0.8} />
+      <AnimatedPerson position={[16.5, 0, -1.2]} rotationY={Math.PI} role="worker" action="wrench" phase={1.9} />
+
+      {/* Tinkering Area – 10 Bays bodyshop workers */}
+      <AnimatedPerson position={[-24.2, 0, -15.8]} rotationY={-Math.PI / 2} role="worker" action="wrench" phase={0.4} />
+      <AnimatedPerson position={[-24.2, 0, -9.0]} rotationY={-Math.PI / 2} role="worker" action="polish" phase={1.7} />
+
+      {/* Paint Booth spray painter sweeping paint strokes */}
+      <AnimatedPerson position={[-23, 0.04, 2.5]} rotationY={Math.PI} role="worker" action="spray" shirtColor="#F8FAFC" pantsColor="#E2E8F0" phase={0.5} />
+
+      {/* Car Cleaning, Steam Wash & Foam Wash crew */}
+      <AnimatedPerson position={[23.2, 0, 0]} rotationY={Math.PI / 2} role="worker" action="wash" phase={0.3} />
+      <AnimatedPerson position={[23.2, 0, 12.5]} rotationY={Math.PI / 2} role="worker" action="polish" phase={2.0} />
+      <AnimatedPerson position={[-0.5, 0, 17.0]} rotationY={Math.PI} role="worker" action="wash" phase={1.0} />
+      <AnimatedPerson position={[7.0, 0, 17.2]} rotationY={Math.PI} role="worker" action="wash" phase={2.5} />
+      <AnimatedPerson position={[-14.5, 0, 16.8]} rotationY={Math.PI} role="worker" action="inspect" phase={0.9} />
+      <AnimatedPerson position={[-7.5, 0, 16.8]} rotationY={Math.PI} role="worker" action="wrench" phase={1.5} />
+
+      {/* Customer Lounge: seated customers & reception advisor */}
+      <AnimatedPerson position={[-6.2, 0, -17.6]} rotationY={0} role="customer" action="seated" shirtColor="#2563EB" phase={0.2} />
+      <AnimatedPerson position={[-1.8, 0, -17.6]} rotationY={0} role="customer" action="seated" shirtColor="#10B981" phase={1.3} />
+      <AnimatedPerson position={[6, 0, -15.2]} rotationY={0} role="advisor" action="handover" phase={0.7} />
+
+      {/* Delivery Area: customer inspecting & taking delivery from advisor */}
+      <AnimatedPerson position={[-10.2, 0, 22.1]} rotationY={Math.PI} role="advisor" action="handover" phase={0.1} />
+      <AnimatedPerson position={[-8.8, 0, 22.1]} rotationY={-Math.PI / 2} role="customer" action="handover" shirtColor="#0EA5E9" phase={0.6} />
+      <AnimatedPerson position={[0.8, 0, 22.1]} rotationY={Math.PI} role="customer" action="inspect" shirtColor="#6366F1" phase={1.2} />
+
+      {/* Walking Customers & Staff patrolling live across courtyard & Entry */}
+      <WalkingPerson from={[15.5, 0, 28]} to={[15.5, 0, 18]} speed={1.5} role="customer" shirtColor="#0D9488" phase={0.2} />
+      <WalkingPerson from={[-12, 0, 7]} to={[14, 0, 7]} speed={1.8} role="worker" phase={1.0} />
+      <WalkingPerson from={[14, 0, -15]} to={[26, 0, -15]} speed={1.5} role="worker" phase={2.1} />
+      <WalkingPerson from={[15.5, 0, 21]} to={[-16, 0, 21]} speed={1.4} role="customer" shirtColor="#F97316" phase={3.0} />
     </group>
   );
 }

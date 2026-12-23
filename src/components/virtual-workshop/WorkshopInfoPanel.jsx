@@ -14,7 +14,7 @@ export function WorkshopInfoPanel({ zone, onClose, onResetOverview }) {
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: '100%', opacity: 0.5 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute bottom-0 right-0 top-0 z-30 flex w-full max-w-[390px] flex-col border-l border-gujappa-border bg-white/97 shadow-2xl backdrop-blur-md"
+          className="absolute bottom-0 right-0 top-0 z-40 flex w-full max-w-[390px] flex-col border-l border-gujappa-border bg-white/97 shadow-2xl backdrop-blur-md"
           aria-label={`${zone.name} details`}
         >
           {/* Header */}

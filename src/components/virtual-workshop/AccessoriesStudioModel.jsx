@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ACCESSORIES_STUDIO_ZONES } from '../../data/accessoriesStudioZones';
+import { AnimatedPerson, WalkingPerson } from './AnimatedPeople';
 import {
   createConcreteTexture,
   createEpoxyTexture,
@@ -534,6 +535,43 @@ export function AccessoriesStudioModel({
           type="hatchback"
         />
       ))}
+
+      {/* ============================================================
+          LIVE ANIMATED TECHNICIANS, ADVISORS & CUSTOMERS
+      ============================================================ */}
+      {/* Car Fitting 5 Bays installers */}
+      <AnimatedPerson position={[-17.1, 0, -9.2]} rotationY={0} role="worker" action="wrench" phase={0.3} />
+      <AnimatedPerson position={[-10.5, 0, -9.2]} rotationY={0} role="worker" action="inspect" phase={1.2} />
+      <AnimatedPerson position={[-3.9, 0, -9.2]} rotationY={0} role="worker" action="wrench" phase={2.1} />
+
+      {/* Leather Inventory & Seat Fitting specialist */}
+      <AnimatedPerson position={[-20.8, 0, -12.0]} rotationY={-Math.PI / 2} role="worker" action="polish" phase={0.5} />
+
+      {/* Glass Tint & Stickering crew */}
+      <AnimatedPerson position={[-16, 0, -18.5]} rotationY={Math.PI} role="worker" action="polish" phase={0.8} />
+      <AnimatedPerson position={[-10.25, 0, -18.5]} rotationY={Math.PI} role="worker" action="polish" phase={1.7} />
+
+      {/* Ceramic & Polishing LED Studio detailers buffing cars */}
+      <AnimatedPerson position={[3.0, 0, -9.1]} rotationY={0} role="worker" action="polish" shirtColor="#171C25" phase={0.1} />
+      <AnimatedPerson position={[13.8, 0, -9.1]} rotationY={0} role="worker" action="polish" shirtColor="#171C25" phase={1.4} />
+      <AnimatedPerson position={[16.2, 0, -5.6]} rotationY={Math.PI} role="worker" action="spray" shirtColor="#171C25" phase={2.2} />
+
+      {/* Showroom & Customer Lounge: advisor + seated waiting customers */}
+      <AnimatedPerson position={[0.25, 0, -19.2]} rotationY={0} role="advisor" action="handover" phase={0.4} />
+      <AnimatedPerson position={[13.6, 0, -21.8]} rotationY={0} role="customer" action="seated" shirtColor="#2563EB" phase={0.7} />
+      <AnimatedPerson position={[16.4, 0, -21.8]} rotationY={0} role="customer" action="seated" shirtColor="#EC4899" phase={1.9} />
+
+      {/* Car Wash (2+2) & Cleaning Crew spraying & polishing */}
+      <AnimatedPerson position={[-13.0, 0, 10.2]} rotationY={-Math.PI / 2} role="worker" action="wash" phase={0.2} />
+      <AnimatedPerson position={[-13.0, 0, 16.5]} rotationY={-Math.PI / 2} role="worker" action="wash" phase={1.1} />
+      <AnimatedPerson position={[5.4, 0, 21.8]} rotationY={0} role="worker" action="polish" phase={0.9} />
+      <AnimatedPerson position={[14.2, 0, 21.8]} rotationY={0} role="worker" action="wash" phase={1.8} />
+
+      {/* Delivery Handover & Walking Customers coming through Entry Gates */}
+      <AnimatedPerson position={[14.0, 0, -11.4]} rotationY={Math.PI} role="advisor" action="handover" phase={0.3} />
+      <AnimatedPerson position={[15.4, 0, -11.4]} rotationY={-Math.PI / 2} role="customer" action="handover" shirtColor="#0EA5E9" phase={0.9} />
+      <WalkingPerson from={[24.2, 0, -13.25]} to={[6, 0, -13.25]} speed={1.6} role="customer" shirtColor="#14B8A6" phase={0.2} />
+      <WalkingPerson from={[24.0, 0, 14.5]} to={[1.0, 0, 14.5]} speed={1.5} role="customer" shirtColor="#F97316" phase={1.6} />
     </group>
   );
 }

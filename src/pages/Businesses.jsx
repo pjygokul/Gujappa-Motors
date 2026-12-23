@@ -241,15 +241,17 @@ export function Businesses() {
               </div>
             </div>
 
-            {/* 14 Supported Brands */}
+            {/* Supported Brands */}
             <div className="mt-8 rounded-lg border border-gujappa-border bg-gujappa-silver/40 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-heading text-sm font-bold uppercase tracking-[0.14em] text-gujappa-navy">
                   Brands We Serve · One Workshop. Multiple Brands.
                 </h3>
-                <span className="text-xs font-medium text-gujappa-muted">14 Automobile Brands</span>
+                <span className="text-xs font-medium text-gujappa-muted">
+                  17+ Automobile Brands &amp; Others
+                </span>
               </div>
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 {SUPPORTED_CAR_BRANDS.map((brand) => (
                   <CarBrandCard key={brand.id} brand={brand} compact />
                 ))}

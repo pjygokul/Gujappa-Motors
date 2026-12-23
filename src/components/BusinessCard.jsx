@@ -38,15 +38,6 @@ export function BusinessCard({ business, index = 0 }) {
           {business.accentLabel}
         </span>
         <h3 className="mt-2 font-heading text-lg font-bold tracking-[-0.015em] text-gujappa-navy transition-colors group-hover:text-gujappa-orange sm:text-[1.22rem]">
-          {business.id === 'motors' && business.logo && (
-            <div className="mb-3 inline-flex rounded bg-white px-2.5 py-1.5 shadow-sm ring-1 ring-gujappa-border">
-              <img
-                src={business.logo}
-                alt="GUJAPPA MOTORS — Official Logo"
-                className="h-9 w-auto object-contain"
-              />
-            </div>
-          )}
           <Link to={business.route}>{business.name}</Link>
         </h3>
         <p className="mt-2 font-heading text-xs font-semibold uppercase tracking-[0.06em] text-gujappa-navy/75">

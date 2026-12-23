@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ALIGNMENT_ZONES } from '../../data/alignmentZones';
+import { AnimatedPerson, WalkingPerson } from './AnimatedPeople';
 import {
   createConcreteTexture,
   createEpoxyTexture,
@@ -167,6 +168,48 @@ function AlignmentRack({ position, carColor, carType = 'sedan' }) {
   );
 }
 
+/** Computerised Wheel Balancing Machine with mounted tyre & digital display. */
+function WheelBalancer({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
+  return (
+    <group position={position} rotation={rotation}>
+      {/* Main steel cabinet */}
+      <mesh position={[0, 0.56, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.15, 1.12, 0.78]} />
+        <meshStandardMaterial color={NAVY} metalness={0.45} roughness={0.38} />
+      </mesh>
+      {/* Orange accent panel & top tray */}
+      <mesh position={[0, 1.15, 0]}>
+        <boxGeometry args={[1.2, 0.08, 0.82]} />
+        <meshStandardMaterial color={ORANGE} roughness={0.35} />
+      </mesh>
+      {/* Digital console monitor upright */}
+      <mesh position={[0.25, 1.48, -0.18]} castShadow>
+        <boxGeometry args={[0.56, 0.52, 0.14]} />
+        <meshStandardMaterial color="#1E293B" metalness={0.6} roughness={0.25} />
+      </mesh>
+      <mesh position={[0.25, 1.49, -0.1]}>
+        <planeGeometry args={[0.42, 0.34]} />
+        <meshStandardMaterial color="#38BDF8" emissive="#0EA5E9" emissiveIntensity={0.65} />
+      </mesh>
+      {/* Spindle + mounted wheel */}
+      <mesh position={[-0.78, 0.68, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.08, 0.08, 0.45, 12]} />
+        <meshStandardMaterial color="#CBD5E1" metalness={0.85} roughness={0.2} />
+      </mesh>
+      <group position={[-0.92, 0.68, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <mesh castShadow>
+          <cylinderGeometry args={[0.38, 0.38, 0.24, 16]} />
+          <meshStandardMaterial color="#171C25" roughness={0.85} />
+        </mesh>
+        <mesh>
+          <cylinderGeometry args={[0.22, 0.22, 0.26, 12]} />
+          <meshStandardMaterial color="#CBD5E1" metalness={0.85} roughness={0.22} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
 /** Stacked steel tyre display rack. */
 function TyreRack({ position }) {
   return (
@@ -236,7 +279,7 @@ export function AlignmentModel({
   const epoxyTex = useMemo(() => createEpoxyTexture('#E2E8F0', '#94A3B8', 6, 4), []);
   const roadTex = useMemo(() => createAsphaltTexture(10, 1), []);
   const alignSign = useMemo(
-    () => createSignboardTexture('GUJAPPA WHEEL ALIGNMENT', '3D Alignment & Tyres', NAVY, ORANGE),
+    () => createSignboardTexture('GUJAPPA WHEEL ALIGNMENT', '3D Alignment, Balancing & Tyres', NAVY, ORANGE),
     []
   );
 
@@ -317,9 +360,27 @@ export function AlignmentModel({
         <meshStandardMaterial color={NAVY} />
       </mesh>
 
-      {/* 03 & 04 — ALIGNMENT BAYS 1 & 2 */}
+      {/* 03 — 3D WHEEL ALIGNMENT BAY */}
       <AlignmentRack position={[0.2, 0, -10]} carColor="#E2E8F0" carType="sedan" />
-      <AlignmentRack position={[0.2, 0, 2]} carColor="#092D63" carType="suv" />
+
+      {/* 04 — WHEEL BALANCING AREA (floor mat + balancing machines + vehicle) */}
+      <group position={[0.2, 0, 2]}>
+        <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[12.4, 8.2]} />
+          <meshStandardMaterial color="#334155" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.05, 4.1]}>
+          <boxGeometry args={[12.4, 0.06, 0.14]} />
+          <meshStandardMaterial color={ORANGE} />
+        </mesh>
+        <mesh position={[0, 0.05, -4.1]}>
+          <boxGeometry args={[12.4, 0.06, 0.14]} />
+          <meshStandardMaterial color={ORANGE} />
+        </mesh>
+        <Vehicle position={[1.2, 0, 0.3]} rotation={[0, -Math.PI / 2, 0]} color="#092D63" type="suv" />
+        <WheelBalancer position={[-3.6, 0, -1.6]} rotation={[0, Math.PI / 2, 0]} />
+        <WheelBalancer position={[-3.6, 0, 1.8]} rotation={[0, Math.PI / 2, 0]} />
+      </group>
 
       {/* 05 & 06 — CAR WAITING AREAS */}
       <Vehicle position={[14.5, 0, -12]} rotation={[0, -Math.PI / 2, 0]} color="#FFFFFF" type="suv" />
@@ -330,6 +391,26 @@ export function AlignmentModel({
       {/* 07 — YARD */}
       <Vehicle position={[-10, 0, 12]} rotation={[0, Math.PI / 2, 0]} color="#092D63" type="sedan" />
       <Vehicle position={[4, 0, 12]} rotation={[0, Math.PI / 2, 0]} color="#DC2626" type="hatchback" />
+
+      {/* ============================================================
+          LIVE ANIMATED TECHNICIANS, ADVISORS & CUSTOMERS (ALIGNMENT)
+      ============================================================ */}
+      {/* Alignment Bays technicians operating 3D laser towers & inspecting wheels */}
+      <AnimatedPerson position={[-3.2, 0, -8.5]} rotationY={-Math.PI / 2} role="worker" action="inspect" phase={0.2} />
+      <AnimatedPerson position={[1.4, 0, -7.8]} rotationY={Math.PI} role="worker" action="wrench" phase={1.3} />
+      <AnimatedPerson position={[-3.2, 0, 3.6]} rotationY={-Math.PI / 2} role="worker" action="inspect" phase={0.8} />
+      <AnimatedPerson position={[1.6, 0, 4.4]} rotationY={Math.PI} role="worker" action="wrench" phase={2.1} />
+
+      {/* Office & Customer Lounge: advisor + seated waiting customers */}
+      <AnimatedPerson position={[-15, 0, 1.1]} rotationY={0} role="advisor" action="handover" phase={0.4} />
+      <AnimatedPerson position={[-16.4, 0, 3.6]} rotationY={Math.PI} role="customer" action="seated" shirtColor="#2563EB" phase={0.9} />
+      <AnimatedPerson position={[-13.4, 0, 3.6]} rotationY={Math.PI} role="customer" action="seated" shirtColor="#10B981" phase={1.7} />
+
+      {/* Tyre Inventory worker walking racks + Customer delivery handover in Yard */}
+      <WalkingPerson from={[-19, 0, -10]} to={[-11, 0, -10]} speed={1.3} role="worker" phase={0.5} />
+      <AnimatedPerson position={[3.2, 0, 14.1]} rotationY={Math.PI} role="advisor" action="handover" phase={0.2} />
+      <AnimatedPerson position={[4.6, 0, 14.1]} rotationY={-Math.PI / 2} role="customer" action="handover" shirtColor="#F97316" phase={1.1} />
+      <WalkingPerson from={[21, 0, 12]} to={[12, 0, 2]} speed={1.5} role="customer" shirtColor="#0EA5E9" phase={2.0} />
 
       {showRoof && (
         <mesh position={[-0.5, 4.2, -4]}>

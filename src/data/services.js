@@ -94,6 +94,10 @@ export const SUPPORTED_CAR_BRANDS = [
   { id: 'nissan', name: 'Nissan', logo: '/logos/brands/nissan.png' },
   { id: 'citroen', name: 'Citroën', logo: '/logos/brands/citroen.png' },
   { id: 'jeep', name: 'Jeep', logo: '/logos/brands/jeep.png' },
+  { id: 'audi', name: 'Audi', logo: '/logos/brands/audi.png' },
+  { id: 'bmw', name: 'BMW', logo: '/logos/brands/bmw.png' },
+  { id: 'mercedes-benz', name: 'Mercedes-Benz', logo: '/logos/brands/benz.png' },
+  { id: 'other-brands', name: 'Other Brand Vehicles', subtitle: 'All Makes Welcome', isOther: true },
 ];
 
 export const INSURANCE_ASSISTANCE_ITEMS = [
