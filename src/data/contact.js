@@ -67,6 +67,10 @@ export const CONTACT_CONFIG = {
   whatsappNumberPlaceholder: '919442625058',
   isWhatsAppConfigured: true,
 
+  // Dedicated WhatsApp escalation number used by Lucy AI assistant
+  lucyWhatsAppNumber: '919597030494',
+  lucyWhatsAppDisplay: '+91 95970 30494',
+
   // Structured division contact details
   branchContacts: BRANCH_CONTACTS,
 
@@ -113,5 +117,18 @@ export function buildWhatsAppUrl({
     message = 'Hello Gujappa, I would like to enquire about your automotive services in Pudukkottai.';
   }
 
+  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+}
+
+/**
+ * Generates a direct WhatsApp escalation link to +91 95970 30494 for Lucy
+ * when a customer's question is outside Lucy's trained knowledge base.
+ */
+export function buildLucyWhatsAppUrl(question = '') {
+  const number = CONTACT_CONFIG.lucyWhatsAppNumber;
+  const trimmed = question.trim();
+  const message = trimmed
+    ? `Hello Gujappa, I asked Lucy on the website: "${trimmed}". Could you please help me with this?`
+    : 'Hello Gujappa, I was chatting with Lucy on the website and would like to speak with your team.';
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }

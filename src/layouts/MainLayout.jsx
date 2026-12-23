@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
-import { FloatingWhatsApp } from '../components/WhatsAppButton';
+import { LucyChatbot } from '../components/LucyChatbot';
 import { WhatsAppProvider } from '../context/WhatsAppContext';
 
 export function MainLayout() {
@@ -33,7 +33,7 @@ export function MainLayout() {
         </main>
 
         <Footer />
-        <FloatingWhatsApp />
+        <LucyChatbot />
       </div>
     </WhatsAppProvider>
   );

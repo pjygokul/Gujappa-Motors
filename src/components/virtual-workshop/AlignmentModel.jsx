@@ -1,6 +1,13 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { ALIGNMENT_ZONES } from '../../data/alignmentZones';
 import { AnimatedPerson, WalkingPerson } from './AnimatedPeople';
+import {
+  AutoGlassDoor,
+  TrackedBayVehicle,
+  BusinessServiceCycle,
+  ServiceCustomerFlow,
+  ArchitecturalRoof,
+} from './WorkshopAutomation';
 import {
   createConcreteTexture,
   createEpoxyTexture,
@@ -120,8 +127,8 @@ function GlassPartition({ position, size, height = 3.0 }) {
   );
 }
 
-/** 3D Laser Wheel Alignment scissor rack + calibration tower + vehicle. */
-function AlignmentRack({ position, carColor, carType = 'sedan' }) {
+/** 3D Laser Wheel Alignment scissor rack + calibration tower. */
+function AlignmentRack({ position, carColor, carType = 'sedan', includeVehicle = true }) {
   return (
     <group position={position}>
       {/* Scissor runway plates */}
@@ -163,7 +170,9 @@ function AlignmentRack({ position, carColor, carType = 'sedan' }) {
           <meshStandardMaterial color={ORANGE} emissive={ORANGE} emissiveIntensity={1.1} />
         </mesh>
       </group>
-      <Vehicle position={[0, 0.28, 0]} rotation={[0, -Math.PI / 2, 0]} color={carColor} type={carType} />
+      {includeVehicle && (
+        <Vehicle position={[0, 0.28, 0]} rotation={[0, -Math.PI / 2, 0]} color={carColor} type={carType} />
+      )}
     </group>
   );
 }
@@ -278,6 +287,11 @@ export function AlignmentModel({
   const concreteTex = useMemo(() => createConcreteTexture(10, 8), []);
   const epoxyTex = useMemo(() => createEpoxyTexture('#E2E8F0', '#94A3B8', 6, 4), []);
   const roadTex = useMemo(() => createAsphaltTexture(10, 1), []);
+  const bay1CarRef = useRef({ x: 16.2, z: -10 });
+  const bay2CarRef = useRef({ x: 1.4, z: 2 });
+  const billingCustomerRef = useRef({ x: 4, z: 12 });
+  const balCustRef = useRef(null);
+  const tyreCustRef = useRef(null);
   const alignSign = useMemo(
     () => createSignboardTexture('GUJAPPA WHEEL ALIGNMENT', '3D Alignment, Balancing & Tyres', NAVY, ORANGE),
     []
@@ -336,9 +350,39 @@ export function AlignmentModel({
         <meshStandardMaterial map={alignSign} />
       </mesh>
 
-      {/* Glass Interior Section Separations */}
-      <GlassPartition position={[-8, -4]} size={[0.18, 24]} height={3.0} />
-      <GlassPartition position={[7, -4]} size={[0.18, 24]} height={3.0} />
+      {/* Glass Interior Section Separations with Functional Sensor-Activated Sliding Glass Doors */}
+      {/* Office & Customer Lounge billing glass door (X = -8, Z = +2) */}
+      <GlassPartition position={[-8, -7.7]} size={[0.18, 16.6]} height={3.0} />
+      <AutoGlassDoor
+        position={[-8, 2]}
+        axis="z"
+        openingWidth={2.8}
+        height={3.0}
+        trackerRefs={[billingCustomerRef, balCustRef, tyreCustRef]}
+        triggerDist={3.8}
+      />
+      <GlassPartition position={[-8, 5.7]} size={[0.18, 4.6]} height={3.0} />
+
+      {/* Automated Bay Doors separating Waiting Area ↔ 3D Alignment & Wheel Balancing (X = 7) */}
+      <GlassPartition position={[7, -14.55]} size={[0.18, 2.9]} height={3.0} />
+      <AutoGlassDoor
+        position={[7, -10]}
+        axis="z"
+        openingWidth={6.2}
+        height={3.0}
+        trackerRefs={[bay1CarRef, billingCustomerRef]}
+        triggerDist={6.4}
+      />
+      <GlassPartition position={[7, -4]} size={[0.18, 5.8]} height={3.0} />
+      <AutoGlassDoor
+        position={[7, 2]}
+        axis="z"
+        openingWidth={6.2}
+        height={3.0}
+        trackerRefs={[bay2CarRef, billingCustomerRef]}
+        triggerDist={6.4}
+      />
+      <GlassPartition position={[7, 6.55]} size={[0.18, 2.9]} height={3.0} />
       <GlassPartition position={[-15, -4]} size={[14, 0.18]} height={3.0} />
       <GlassPartition position={[-15, 8]} size={[14, 0.18]} height={2.8} />
       <GlassPartition position={[-0.5, 8]} size={[15, 0.18]} height={1.2} />
@@ -360,10 +404,51 @@ export function AlignmentModel({
         <meshStandardMaterial color={NAVY} />
       </mesh>
 
-      {/* 03 — 3D WHEEL ALIGNMENT BAY */}
-      <AlignmentRack position={[0.2, 0, -10]} carColor="#E2E8F0" carType="sedan" />
+      {/* 03 — 3D WHEEL ALIGNMENT BAY: Full Synchronized 5-Stage Cycle (Entry → Service → Pay Bill → Delivery → Exit) */}
+      <AlignmentRack position={[0.2, 0, -10]} carColor="#E2E8F0" carType="sedan" includeVehicle={false} />
+      <BusinessServiceCycle
+        serviceName="3D Alignment"
+        carEntryPath={[
+          [26.5, -10.0],
+          [0.2, -10.0],
+        ]}
+        carDeliveryPath={[
+          [0.2, -10.0],
+          [14.2, -10.0],
+        ]}
+        carExitPath={[
+          [14.2, -10.0],
+          [26.5, -10.0],
+        ]}
+        carLiftHeight={0.28}
+        customerToLoungePath={[
+          [0.2, -7.8],
+          [-5.5, -7.8],
+          [-5.5, 2.0],
+          [-12.6, 3.8],
+        ]}
+        loungeToOfficePath={[
+          [-12.6, 3.8],
+          [-12.6, 1.4],
+        ]}
+        customerToDeliveryPath={[
+          [-12.6, 1.4],
+          [-5.5, 2.0],
+          [-5.5, -7.8],
+          [12.5, -7.8],
+        ]}
+        advisorIntakePos={[2.2, -7.8]}
+        shirtColor="#F47700"
+        cycleSeconds={46}
+        phaseOffset={0.02}
+        carRef={bay1CarRef}
+        customerRef={billingCustomerRef}
+        showStageBadge={!embedded}
+      >
+        <Vehicle position={[0, 0, 0]} color="#E2E8F0" type="sedan" />
+      </BusinessServiceCycle>
 
-      {/* 04 — WHEEL BALANCING AREA (floor mat + balancing machines + vehicle) */}
+      {/* 04 — WHEEL BALANCING AREA (floor mat + balancing machines + live SUV) */}
       <group position={[0.2, 0, 2]}>
         <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <planeGeometry args={[12.4, 8.2]} />
@@ -377,16 +462,26 @@ export function AlignmentModel({
           <boxGeometry args={[12.4, 0.06, 0.14]} />
           <meshStandardMaterial color={ORANGE} />
         </mesh>
-        <Vehicle position={[1.2, 0, 0.3]} rotation={[0, -Math.PI / 2, 0]} color="#092D63" type="suv" />
         <WheelBalancer position={[-3.6, 0, -1.6]} rotation={[0, Math.PI / 2, 0]} />
         <WheelBalancer position={[-3.6, 0, 1.8]} rotation={[0, Math.PI / 2, 0]} />
       </group>
+      <TrackedBayVehicle
+        start={[16.2, 2]}
+        end={[1.4, 2]}
+        rotationY={-Math.PI / 2}
+        axis="x"
+        phaseOffset={0.54}
+        cycleSeconds={20}
+        trackerRef={bay2CarRef}
+      >
+        <Vehicle position={[0, 0, 0]} color="#092D63" type="suv" />
+      </TrackedBayVehicle>
 
-      {/* 05 & 06 — CAR WAITING AREAS */}
-      <Vehicle position={[14.5, 0, -12]} rotation={[0, -Math.PI / 2, 0]} color="#FFFFFF" type="suv" />
-      <Vehicle position={[14.5, 0, -7.5]} rotation={[0, -Math.PI / 2, 0]} color="#64748B" type="sedan" />
-      <Vehicle position={[14.5, 0, -0.2]} rotation={[0, -Math.PI / 2, 0]} color="#1E293B" type="hatchback" />
-      <Vehicle position={[14.5, 0, 4.2]} rotation={[0, -Math.PI / 2, 0]} color="#CBD5E1" type="sedan" />
+      {/* 05 & 06 — CAR WAITING AREAS (widened lanes aligned cleanly with automatic bay doors) */}
+      <Vehicle position={[14.5, 0, -13.4]} rotation={[0, -Math.PI / 2, 0]} color="#FFFFFF" type="suv" />
+      <Vehicle position={[14.5, 0, -6.6]} rotation={[0, -Math.PI / 2, 0]} color="#64748B" type="sedan" />
+      <Vehicle position={[14.5, 0, -1.4]} rotation={[0, -Math.PI / 2, 0]} color="#1E293B" type="hatchback" />
+      <Vehicle position={[14.5, 0, 5.4]} rotation={[0, -Math.PI / 2, 0]} color="#CBD5E1" type="sedan" />
 
       {/* 07 — YARD */}
       <Vehicle position={[-10, 0, 12]} rotation={[0, Math.PI / 2, 0]} color="#092D63" type="sedan" />
@@ -406,17 +501,33 @@ export function AlignmentModel({
       <AnimatedPerson position={[-16.4, 0, 3.6]} rotationY={Math.PI} role="customer" action="seated" shirtColor="#2563EB" phase={0.9} />
       <AnimatedPerson position={[-13.4, 0, 3.6]} rotationY={Math.PI} role="customer" action="seated" shirtColor="#10B981" phase={1.7} />
 
-      {/* Tyre Inventory worker walking racks + Customer delivery handover in Yard */}
+      {/* Tyre Inventory worker walking racks + advisor */}
       <WalkingPerson from={[-19, 0, -10]} to={[-11, 0, -10]} speed={1.3} role="worker" phase={0.5} />
       <AnimatedPerson position={[3.2, 0, 14.1]} rotationY={Math.PI} role="advisor" action="handover" phase={0.2} />
-      <AnimatedPerson position={[4.6, 0, 14.1]} rotationY={-Math.PI / 2} role="customer" action="handover" shirtColor="#F97316" phase={1.1} />
-      <WalkingPerson from={[21, 0, 12]} to={[12, 0, 2]} speed={1.5} role="customer" shirtColor="#0EA5E9" phase={2.0} />
 
+      {/* Reduced, Realistic Service Customers (3D Alignment primary cycle + Wheel Balancing) */}
+      <ServiceCustomerFlow
+        serviceName="Wheel Balancing"
+        badgeColor="#0284C7"
+        shirtColor="#0284C7"
+        bayPos={[3.4, 4.3]}
+        toLoungePath={[[3.4, 4.3], [-5.5, 2.0], [-14.0, 3.8]]}
+        toOfficePath={[[-14.0, 3.8], [-14.0, 1.4]]}
+        toBayPath={[[-14.0, 1.4], [-5.5, 2.0], [3.4, 4.3]]}
+        cycleSeconds={44}
+        phaseOffset={0.35}
+        trackerRef={balCustRef}
+        showBadge={!embedded}
+      />
+
+      {/* Toggleable Architectural Roofs over Tyre Inventory, Lounge & Alignment/Balancing Bays */}
       {showRoof && (
-        <mesh position={[-0.5, 4.2, -4]}>
-          <boxGeometry args={[15.2, 0.2, 24.2]} />
-          <meshStandardMaterial color="#E2E8F0" transparent opacity={0.34} />
-        </mesh>
+        <>
+          {/* West Building: Tyre Inventory & Office/Customer Lounge */}
+          <ArchitecturalRoof position={[-15, 3.7, -4]} size={[14.4, 24.4]} opacity={0.62} />
+          {/* Center Bays: 3D Wheel Alignment & Wheel Balancing */}
+          <ArchitecturalRoof position={[-0.5, 3.85, -4]} size={[15.4, 24.4]} opacity={0.58} />
+        </>
       )}
     </group>
   );

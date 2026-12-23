@@ -1,6 +1,13 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnimatedPerson, WalkingPerson } from './AnimatedPeople';
+import {
+  AutoGlassDoor,
+  TrackedBayVehicle,
+  BusinessServiceCycle,
+  ServiceCustomerFlow,
+  ArchitecturalRoof,
+} from './WorkshopAutomation';
 import { WORKSHOP_CONFIG, WORKSHOP_ZONES } from '../../data/workshopZones';
 import {
   createConcreteTexture,
@@ -337,6 +344,15 @@ export function WorkshopModel({
     () => createSignboardTexture('DELIVERY AREA', 'Final Handover', NAVY, ORANGE),
     []
   );
+  const paintCarRef = useRef({ x: -10.2, z: 0.5 });
+  const cleaningCarRef = useRef({ x: 14.5, z: 6.5 });
+  const deliveryCarRef = useRef({ x: 12.2, z: 11.8 });
+  const motorsCustomerRef = useRef({ x: 15.5, z: 26.2 });
+  const acCustRef = useRef(null);
+  const elecCustRef = useRef(null);
+  const tinCustRef = useRef(null);
+  const insCustRef = useRef(null);
+  const washCustRef = useRef(null);
 
   if (WORKSHOP_CONFIG.useExternalGlb) {
     return <ExternalGlbModel />;
@@ -395,20 +411,20 @@ export function WorkshopModel({
       {/* East outer wall */}
       <BlueprintWall position={[30, -1.5]} size={[0.45, 59]} color="#F1F5F9" height={4.6} />
 
-      {/* Optional Semi-Transparent Roof over main service bay */}
+      {/* Toggleable Architectural Roofs over all enclosed GUJAPPA MOTORS sections */}
       {showRoof && (
-        <group position={[5.5, 6.2, -4]}>
-          <mesh receiveShadow>
-            <boxGeometry args={[29.2, 0.25, 16.2]} />
-            <meshStandardMaterial color="#E2E8F0" transparent opacity={0.42} />
-          </mesh>
-          {[-12, -6, 0, 6, 12].map((x) => (
-            <mesh key={x} position={[x, -0.22, 0]}>
-              <boxGeometry args={[0.3, 0.3, 16]} />
-              <meshStandardMaterial color={NAVY} metalness={0.5} />
-            </mesh>
-          ))}
-        </group>
+        <>
+          {/* Main 15-Bay Car Service Bay */}
+          <ArchitecturalRoof position={[5.5, 5.8, -4]} size={[29.4, 16.4]} opacity={0.58} />
+          {/* West Bodyshop Wing: Tinkering (10 Bays) & Paint Booth */}
+          <ArchitecturalRoof position={[-23, 5.0, -8]} size={[14.4, 26.2]} opacity={0.6} />
+          {/* North Operations Block: Customer Lounge, Office & Spare Inventory */}
+          <ArchitecturalRoof position={[10.5, 4.6, -16.5]} size={[39.4, 9.4]} opacity={0.64} />
+          {/* East Wing: Technicians Rest Area & Car Cleaning Bay */}
+          <ArchitecturalRoof position={[25, 4.6, 2.5]} size={[10.4, 29.4]} opacity={0.6} />
+          {/* Lower Specialist Row: Alloy Wheel, Electricals, A/C, Steam & Foam Wash */}
+          <ArchitecturalRoof position={[-9.5, 3.8, 15]} size={[41.4, 6.4]} opacity={0.58} />
+        </>
       )}
 
       {/* ============================================================
@@ -457,11 +473,9 @@ export function WorkshopModel({
           <boxGeometry args={[14, 4.8, 0.3]} />
           <meshStandardMaterial color="#F8FAFC" />
         </mesh>
-        {/* East glass entry doors facing central driveway */}
-        <mesh position={[6.88, 2.1, 0]}>
-          <boxGeometry args={[0.16, 4.2, 7.6]} />
-          <meshStandardMaterial color="#BAE6FD" transparent opacity={0.38} roughness={0.1} />
-        </mesh>
+        {/* East glass side piers flanking the automated Paint Booth sliding door (exact 0.00m seam) */}
+        <GlassPartition position={[6.88, -3.65]} size={[0.16, 1.7]} height={4.2} />
+        <GlassPartition position={[6.88, 3.65]} size={[0.16, 1.7]} height={4.2} />
         <mesh position={[6.88, 4.5, 0]}>
           <boxGeometry args={[0.35, 0.6, 8.8]} />
           <meshStandardMaterial color={ORANGE} />
@@ -478,12 +492,31 @@ export function WorkshopModel({
             <meshStandardMaterial color="#FFFFFF" emissive="#FFFFFF" emissiveIntensity={1.1} />
           </mesh>
         ))}
-        <Vehicle position={[0, 0.04, 0]} rotation={[0, Math.PI / 2, 0]} color="#092D63" type="sedan" />
         <mesh position={[-4.5, 5.6, -2.5]} castShadow>
           <cylinderGeometry args={[0.75, 0.75, 2.2, 16]} />
           <meshStandardMaterial color="#94A3B8" metalness={0.7} />
         </mesh>
       </group>
+      {/* Automated Paint Booth Glass Entry Door (X = -16.12, Z = 0.5) + Live Vehicle */}
+      <AutoGlassDoor
+        position={[-16.12, 0.5]}
+        axis="z"
+        openingWidth={5.6}
+        height={4.0}
+        trackerRefs={[paintCarRef]}
+        triggerDist={5.8}
+      />
+      <TrackedBayVehicle
+        start={[-11.2, 0.5]}
+        end={[-23.0, 0.5]}
+        rotationY={-Math.PI / 2}
+        axis="x"
+        phaseOffset={0.12}
+        cycleSeconds={22}
+        trackerRef={paintCarRef}
+      >
+        <Vehicle position={[0, 0.04, 0]} color="#092D63" type="sedan" />
+      </TrackedBayVehicle>
 
       {/* ============================================================
           04 — CUSTOMER LOUNGE (X -9..+1, Z -21..-12)
@@ -491,10 +524,8 @@ export function WorkshopModel({
       <group position={[-4, 0, -16.5]}>
         <BlueprintWall position={[-4.85, 0]} size={[0.3, 9]} color={NAVY} height={4.2} />
         <BlueprintWall position={[4.85, 0]} size={[0.3, 9]} color="#CBD5E1" height={4.2} />
-        <mesh position={[0, 1.9, 4.42]}>
-          <boxGeometry args={[9.4, 3.8, 0.14]} />
-          <meshStandardMaterial color="#BAE6FD" transparent opacity={0.3} roughness={0.08} />
-        </mesh>
+        <GlassPartition position={[-3.15, 4.42]} size={[3.1, 0.14]} height={3.8} />
+        <GlassPartition position={[3.15, 4.42]} size={[3.1, 0.14]} height={3.8} />
         <mesh position={[0, 4.05, 4.45]}>
           <boxGeometry args={[10, 0.45, 0.3]} />
           <meshStandardMaterial color={ORANGE} />
@@ -512,16 +543,23 @@ export function WorkshopModel({
           <meshStandardMaterial color="#D6C4A6" />
         </mesh>
       </group>
+      {/* Customer Lounge Automated Glass Door (exact world space) */}
+      <AutoGlassDoor
+        position={[-4, -12.08]}
+        axis="x"
+        openingWidth={3.2}
+        height={3.6}
+        trackerRefs={[motorsCustomerRef, acCustRef, elecCustRef, tinCustRef, insCustRef, washCustRef]}
+        triggerDist={3.8}
+      />
 
       {/* ============================================================
           05 — OFFICE (X +1..+11, Z -21..-12)
       ============================================================ */}
       <group position={[6, 0, -16.5]}>
         <BlueprintWall position={[4.85, 0]} size={[0.3, 9]} color="#CBD5E1" height={4.2} />
-        <mesh position={[0, 1.9, 4.42]}>
-          <boxGeometry args={[9.4, 3.8, 0.14]} />
-          <meshStandardMaterial color="#BAE6FD" transparent opacity={0.3} roughness={0.08} />
-        </mesh>
+        <GlassPartition position={[-3.15, 4.42]} size={[3.1, 0.14]} height={3.8} />
+        <GlassPartition position={[3.15, 4.42]} size={[3.1, 0.14]} height={3.8} />
         <mesh position={[0, 4.05, 4.45]}>
           <boxGeometry args={[10, 0.45, 0.3]} />
           <meshStandardMaterial color={NAVY} />
@@ -533,6 +571,15 @@ export function WorkshopModel({
           </mesh>
         ))}
       </group>
+      {/* Office & Billing Automated Glass Door (exact world space) */}
+      <AutoGlassDoor
+        position={[6, -12.08]}
+        axis="x"
+        openingWidth={3.2}
+        height={3.6}
+        trackerRefs={[motorsCustomerRef, acCustRef, elecCustRef, tinCustRef, insCustRef, washCustRef]}
+        triggerDist={3.8}
+      />
 
       {/* ============================================================
           06 — SPARE INVENTORY (X +11..+30, Z -21..-12)
@@ -605,17 +652,38 @@ export function WorkshopModel({
           09 — CAR CLEANING BAY (Right vertical wing: X +20..+30, Z -5..+18)
       ============================================================ */}
       <group position={[25, 0, 6.5]}>
-        <GlassPartition position={[-4.85, 0]} size={[0.18, 23]} height={2.8} />
-        {[-7, 0, 7].map((cz, i) => (
+        <GlassPartition position={[-4.85, -7.1]} size={[0.18, 8.8]} height={2.8} />
+        <GlassPartition position={[-4.85, 7.1]} size={[0.18, 8.8]} height={2.8} />
+        {[-7, 7].map((cz, i) => (
           <Vehicle
             key={`clean-${i}`}
             position={[0.4, 0, cz]}
             rotation={[0, Math.PI / 2, 0]}
-            color={['#092D63', '#E2E8F0', '#1E293B'][i]}
+            color={['#092D63', '#1E293B'][i]}
             type={i === 1 ? 'suv' : 'hatchback'}
           />
         ))}
       </group>
+      {/* Car Cleaning Bay Automated Glass Entry Door (world X = 20.15, Z = 6.5) */}
+      <AutoGlassDoor
+        position={[20.15, 6.5]}
+        axis="z"
+        openingWidth={5.4}
+        height={2.8}
+        trackerRefs={[cleaningCarRef]}
+        triggerDist={5.4}
+      />
+      <TrackedBayVehicle
+        start={[16.8, 6.5]}
+        end={[25.4, 6.5]}
+        rotationY={Math.PI / 2}
+        axis="x"
+        phaseOffset={0.62}
+        cycleSeconds={22}
+        trackerRef={cleaningCarRef}
+      >
+        <Vehicle position={[0, 0, 0]} color="#E2E8F0" type="suv" />
+      </TrackedBayVehicle>
 
       {/* ============================================================
           10, 11, 12 — LOWER-MIDDLE HEADER STRIP (Z +9..+12)
@@ -704,7 +772,17 @@ export function WorkshopModel({
           18 — DELIVERY AREA (Full-width front canopy: X -30..+30, Z +18..+23.6)
       ============================================================ */}
       <group position={[0, 0, 20.8]}>
-        <GlassPartition position={[-7.5, -2.75]} size={[45, 0.18]} height={3.2} />
+        {/* Glass side piers flanking the 5 bay automated doors + Delivery door (exact 0.00m seam) */}
+        <GlassPartition position={[-28.2, -2.75]} size={[3.6, 0.18]} height={3.2} />
+        <GlassPartition position={[-19.8, -2.75]} size={[3.6, 0.18]} height={3.2} />
+        <GlassPartition position={[-17.45, -2.75]} size={[1.1, 0.18]} height={3.2} />
+        <GlassPartition position={[-11.55, -2.75]} size={[1.1, 0.18]} height={3.2} />
+        <GlassPartition position={[-10.45, -2.75]} size={[1.1, 0.18]} height={3.2} />
+        <GlassPartition position={[-4.55, -2.75]} size={[1.1, 0.18]} height={3.2} />
+        <GlassPartition position={[-3.45, -2.75]} size={[1.1, 0.18]} height={3.2} />
+        <GlassPartition position={[2.45, -2.75]} size={[1.1, 0.18]} height={3.2} />
+        <GlassPartition position={[3.8, -2.75]} size={[1.6, 0.18]} height={3.2} />
+        <GlassPartition position={[17.5, -2.75]} size={[5.0, 0.18]} height={3.2} />
         {/* Canopy roof along front */}
         <mesh position={[0, 4.05, 0]} castShadow receiveShadow>
           <boxGeometry args={[60, 0.32, 5.4]} />
@@ -728,6 +806,67 @@ export function WorkshopModel({
           />
         ))}
       </group>
+      {/* 5 Automated Glass Sliding Bay Doors opening cleanly into Delivery Area (world Z = 18.05) */}
+      <AutoGlassDoor position={[-24.0, 18.05]} axis="x" openingWidth={4.8} height={3.2} trackerRefs={[]} triggerDist={4.2} />
+      <AutoGlassDoor position={[-14.5, 18.05]} axis="x" openingWidth={4.8} height={3.2} trackerRefs={[elecCustRef]} triggerDist={4.2} />
+      <AutoGlassDoor position={[-7.5, 18.05]} axis="x" openingWidth={4.8} height={3.2} trackerRefs={[acCustRef]} triggerDist={4.2} />
+      <AutoGlassDoor position={[-0.5, 18.05]} axis="x" openingWidth={4.8} height={3.2} trackerRefs={[washCustRef]} triggerDist={4.2} />
+      <AutoGlassDoor position={[7.0, 18.05]} axis="x" openingWidth={4.8} height={3.2} trackerRefs={[washCustRef]} triggerDist={4.2} />
+      {/* Automated Delivery Area Glass Door (world X = 12.2, Z = 18.05) */}
+      <AutoGlassDoor
+        position={[12.2, 18.05]}
+        axis="x"
+        openingWidth={5.6}
+        height={3.2}
+        trackerRefs={[deliveryCarRef, motorsCustomerRef]}
+        triggerDist={5.4}
+      />
+      <BusinessServiceCycle
+        serviceName="Paid Service"
+        carEntryPath={[
+          [15.5, 30.0],
+          [15.5, 25.0],
+          [12.2, 21.0],
+          [12.2, 10.5],
+        ]}
+        carDeliveryPath={[
+          [12.2, 10.5],
+          [12.2, 21.0],
+        ]}
+        carExitPath={[
+          [12.2, 21.0],
+          [15.5, 25.0],
+          [15.5, 30.0],
+        ]}
+        customerToLoungePath={[
+          [14.2, 10.5],
+          [13.75, -11.3],
+          [-4.0, -11.3],
+          [-4.0, -14.8],
+        ]}
+        loungeToOfficePath={[
+          [-4.0, -14.8],
+          [-4.0, -11.3],
+          [6.0, -11.3],
+          [6.0, -14.8],
+        ]}
+        customerToDeliveryPath={[
+          [6.0, -14.8],
+          [6.0, -11.3],
+          [13.75, -11.3],
+          [14.2, 14.5],
+          [14.2, 21.0],
+        ]}
+        advisorIntakePos={[14.2, 8.6]}
+        shirtColor="#F47700"
+        cycleSeconds={52}
+        phaseOffset={0.18}
+        carRef={deliveryCarRef}
+        customerRef={motorsCustomerRef}
+        showStageBadge={!embedded}
+      >
+        <Vehicle position={[0, 0, 0]} color="#FFFFFF" type="sedan" />
+      </BusinessServiceCycle>
 
       {/* ============================================================
           19 — BRIDGE COMPANY ENTRY POINT (Projecting box: X +11..+20, Z +23.6..+30)
@@ -792,21 +931,45 @@ export function WorkshopModel({
       <AnimatedPerson position={[-14.5, 0, 16.8]} rotationY={Math.PI} role="worker" action="inspect" phase={0.9} />
       <AnimatedPerson position={[-7.5, 0, 16.8]} rotationY={Math.PI} role="worker" action="wrench" phase={1.5} />
 
-      {/* Customer Lounge: seated customers & reception advisor */}
+      {/* Customer Lounge: seated customer & reception advisor */}
       <AnimatedPerson position={[-6.2, 0, -17.6]} rotationY={0} role="customer" action="seated" shirtColor="#2563EB" phase={0.2} />
-      <AnimatedPerson position={[-1.8, 0, -17.6]} rotationY={0} role="customer" action="seated" shirtColor="#10B981" phase={1.3} />
       <AnimatedPerson position={[6, 0, -15.2]} rotationY={0} role="advisor" action="handover" phase={0.7} />
 
-      {/* Delivery Area: customer inspecting & taking delivery from advisor */}
+      {/* Delivery Area: advisor handing over vehicle */}
       <AnimatedPerson position={[-10.2, 0, 22.1]} rotationY={Math.PI} role="advisor" action="handover" phase={0.1} />
       <AnimatedPerson position={[-8.8, 0, 22.1]} rotationY={-Math.PI / 2} role="customer" action="handover" shirtColor="#0EA5E9" phase={0.6} />
-      <AnimatedPerson position={[0.8, 0, 22.1]} rotationY={Math.PI} role="customer" action="inspect" shirtColor="#6366F1" phase={1.2} />
 
-      {/* Walking Customers & Staff patrolling live across courtyard & Entry */}
-      <WalkingPerson from={[15.5, 0, 28]} to={[15.5, 0, 18]} speed={1.5} role="customer" shirtColor="#0D9488" phase={0.2} />
-      <WalkingPerson from={[-12, 0, 7]} to={[14, 0, 7]} speed={1.8} role="worker" phase={1.0} />
-      <WalkingPerson from={[14, 0, -15]} to={[26, 0, -15]} speed={1.5} role="worker" phase={2.1} />
-      <WalkingPerson from={[15.5, 0, 21]} to={[-16, 0, 21]} speed={1.4} role="customer" shirtColor="#F97316" phase={3.0} />
+      {/* Walking staff across clear aisles */}
+      <WalkingPerson from={[-12, 0, 7]} to={[12, 0, 7]} speed={1.8} role="worker" phase={1.0} />
+      <WalkingPerson from={[13.6, 0, -11.3]} to={[26, 0, -11.3]} speed={1.5} role="worker" phase={2.1} />
+
+      {/* Reduced, Realistic Service Customers (Paid Service primary cycle + A/C + Tin & Paint) */}
+      <ServiceCustomerFlow
+        serviceName="A/C Service"
+        badgeColor="#0284C7"
+        shirtColor="#0284C7"
+        bayPos={[-7.5, 17.6]}
+        toLoungePath={[[-7.5, 17.6], [13.75, 17.6], [13.75, -11.3], [-4.0, -11.3], [-5.4, -14.8]]}
+        toOfficePath={[[-5.4, -14.8], [-4.0, -11.3], [6.0, -11.3], [4.8, -14.8]]}
+        toBayPath={[[4.8, -14.8], [6.0, -11.3], [13.75, -11.3], [13.75, 17.6], [-7.5, 17.6]]}
+        cycleSeconds={46}
+        phaseOffset={0.15}
+        trackerRef={acCustRef}
+        showBadge={!embedded}
+      />
+      <ServiceCustomerFlow
+        serviceName="Tin & Paint"
+        badgeColor="#DC2626"
+        shirtColor="#DC2626"
+        bayPos={[-14.2, 2.2]}
+        toLoungePath={[[-14.2, 2.2], [-14.2, -11.3], [-4.0, -11.3], [-2.0, -14.8]]}
+        toOfficePath={[[-2.0, -14.8], [-4.0, -11.3], [6.0, -11.3], [7.4, -14.8]]}
+        toBayPath={[[7.4, -14.8], [6.0, -11.3], [-14.2, -11.3], [-14.2, 2.2]]}
+        cycleSeconds={50}
+        phaseOffset={0.58}
+        trackerRef={tinCustRef}
+        showBadge={!embedded}
+      />
     </group>
   );
 }

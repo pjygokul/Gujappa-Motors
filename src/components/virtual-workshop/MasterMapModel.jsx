@@ -9,36 +9,88 @@ import { WorkshopModel } from './WorkshopModel';
 const NAVY = '#092D63';
 const ORANGE = '#F58220';
 
-/** Small animated traffic vehicle gliding along Pudukkottai – Madurai Road. */
-function TrafficCar({ axis = 'x', fixedCoord = 32.2, range = [-18, 56], speed = 11, color = '#FFFFFF', offset = 0 }) {
+/**
+ * Continuous highway traffic vehicle smoothly gliding end-to-end along the ENTIRE
+ * Pudukkottai – Madurai Road: Malaiyeedu Roundabout ↔ Vertical Road ↔ 90° Ram Theatre
+ * L-bend curve ↔ Horizontal Road ↔ TVS Roundabout (zero stopping or teleporting!).
+ *
+ * Exact tangent arc centered at (-20, +20):
+ *   Inner lane R = 12.2 -> X = -32.2, Z = +32.2
+ *   Outer lane R = 15.8 -> X = -35.8, Z = +35.8
+ */
+function HighwayTrafficCar({ lane = 'inner', speed = 13.5, color = '#FFFFFF', offset = 0 }) {
   const ref = useRef(null);
-  const progress = useRef(offset);
+  const sRef = useRef(offset);
+
+  const isInner = lane === 'inner'; // Malaiyeedu -> TVS
+  const R = isInner ? 12.2 : 15.8;
+  const fixedX = isInner ? -32.2 : -35.8;
+  const fixedZ = isInner ? 32.2 : 35.8;
+
+  const vLen = 96; // Z: -76 .. +20
+  const arcLen = (Math.PI / 2) * R;
+  const hLen = 124; // X: -20 .. +104
+  const totalLen = vLen + arcLen + hLen;
 
   useFrame((_, delta) => {
     if (!ref.current) return;
-    progress.current += delta * speed;
-    const span = range[1] - range[0];
-    const t = ((progress.current % span) + span) % span;
-    const pos = range[0] + t;
+    sRef.current = (sRef.current + Math.min(delta, 0.05) * speed) % totalLen;
+    const s = isInner ? sRef.current : totalLen - sRef.current;
 
-    if (axis === 'x') {
-      ref.current.position.set(speed >= 0 ? pos : range[1] - t, 0.05, fixedCoord);
-      ref.current.rotation.y = speed >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    let x = fixedX;
+    let z = -76;
+    let yaw = isInner ? 0 : Math.PI;
+
+    if (s <= vLen) {
+      // Segment 1: Vertical straight road (Malaiyeedu ↔ L-curve)
+      x = fixedX;
+      z = -76 + s;
+      yaw = isInner ? 0 : Math.PI;
+    } else if (s <= vLen + arcLen) {
+      // Segment 2: Smooth 90° Ram Theatre L-bend curve
+      const theta = (s - vLen) / R; // 0 -> π/2
+      x = -20 - R * Math.cos(theta);
+      z = 20 + R * Math.sin(theta);
+      yaw = isInner ? theta : theta + Math.PI;
     } else {
-      ref.current.position.set(fixedCoord, 0.05, speed >= 0 ? pos : range[1] - t);
-      ref.current.rotation.y = speed >= 0 ? 0 : Math.PI;
+      // Segment 3: Horizontal straight road (L-curve ↔ TVS Roundabout)
+      const h = s - vLen - arcLen;
+      x = -20 + h;
+      z = fixedZ;
+      yaw = isInner ? Math.PI / 2 : -Math.PI / 2;
     }
+
+    ref.current.position.set(x, 0.05, z);
+    ref.current.rotation.y = yaw;
   });
 
   return (
     <group ref={ref}>
       <mesh position={[0, 0.34, 0]} castShadow>
-        <boxGeometry args={[1.4, 0.48, 3.2]} />
+        <boxGeometry args={[1.42, 0.48, 3.25]} />
         <meshStandardMaterial color={color} metalness={0.55} roughness={0.3} />
       </mesh>
       <mesh position={[0, 0.72, -0.15]}>
-        <boxGeometry args={[1.18, 0.4, 1.65]} />
+        <boxGeometry args={[1.18, 0.4, 1.68]} />
         <meshStandardMaterial color="#0F172A" metalness={0.8} roughness={0.15} />
+      </mesh>
+      {/* Headlights */}
+      <mesh position={[-0.45, 0.32, 1.64]}>
+        <boxGeometry args={[0.28, 0.14, 0.05]} />
+        <meshStandardMaterial color="#FEF9C3" emissive="#FEF08A" emissiveIntensity={1.2} />
+      </mesh>
+      <mesh position={[0.45, 0.32, 1.64]}>
+        <boxGeometry args={[0.28, 0.14, 0.05]} />
+        <meshStandardMaterial color="#FEF9C3" emissive="#FEF08A" emissiveIntensity={1.2} />
+      </mesh>
+      {/* Tail lamps */}
+      <mesh position={[-0.45, 0.34, -1.64]}>
+        <boxGeometry args={[0.3, 0.14, 0.05]} />
+        <meshStandardMaterial color="#EF4444" emissive="#DC2626" emissiveIntensity={0.8} />
+      </mesh>
+      <mesh position={[0.45, 0.34, -1.64]}>
+        <boxGeometry args={[0.3, 0.14, 0.05]} />
+        <meshStandardMaterial color="#EF4444" emissive="#DC2626" emissiveIntensity={0.8} />
       </mesh>
     </group>
   );
@@ -266,11 +318,13 @@ export function MasterMapModel({ onSelectFacility }) {
         </div>
       </Html>
 
-      {/* Live Animated Highway Traffic */}
-      <TrafficCar axis="y" fixedCoord={-32.2} range={[-76, 18]} speed={10.5} color="#FFFFFF" offset={0} />
-      <TrafficCar axis="y" fixedCoord={-35.8} range={[-76, 18]} speed={-9.5} color="#092D63" offset={42} />
-      <TrafficCar axis="x" fixedCoord={32.2} range={[-18, 102]} speed={12.5} color="#CBD5E1" offset={8} />
-      <TrafficCar axis="x" fixedCoord={35.8} range={[-18, 102]} speed={-11.0} color="#F58220" offset={52} />
+      {/* Live Continuous Highway Traffic Flowing Smoothly Around the Ram Theatre L-Bend */}
+      <HighwayTrafficCar lane="inner" speed={14.0} color="#FFFFFF" offset={12} />
+      <HighwayTrafficCar lane="inner" speed={14.0} color="#CBD5E1" offset={92} />
+      <HighwayTrafficCar lane="inner" speed={14.0} color="#092D63" offset={172} />
+      <HighwayTrafficCar lane="outer" speed={13.0} color="#F58220" offset={32} />
+      <HighwayTrafficCar lane="outer" speed={13.0} color="#E2E8F0" offset={114} />
+      <HighwayTrafficCar lane="outer" speed={13.0} color="#1E293B" offset={196} />
 
       {/* ============================================================
           LIVE DETAILED UNIT 1: GUJAPPA WHEEL ALIGNMENT
