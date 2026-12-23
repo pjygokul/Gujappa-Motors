@@ -161,7 +161,7 @@ export function Footer() {
         </div>
 
         {/* Social links + Copyright bar */}
-        <div className="mt-14 flex flex-col gap-5 border-t border-white/12 pt-8 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-14 flex flex-col gap-5 border-t border-white/15 pt-8 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-400">
             &copy; {currentYear} {CONTACT_CONFIG.brandName}. All rights reserved.{' '}
             <span className="text-slate-500">· {CONTACT_CONFIG.locationFull}</span>

@@ -37,7 +37,7 @@ export function Hero() {
 
       {/* Architectural deep navy directional scrim for effortless legibility */}
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#061D3D]/95 via-[#092B59]/78 to-[#061D3D]/35"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#061D3D]/95 via-[#092B59]/80 to-[#061D3D]/35"
         aria-hidden="true"
       />
       <div

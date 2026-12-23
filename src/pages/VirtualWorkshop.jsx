@@ -553,7 +553,7 @@ export function VirtualWorkshop() {
                   <button
                     type="button"
                     onClick={() => switchFacility('master')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#092D63]/92 px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] text-white shadow-md backdrop-blur-md transition-colors hover:bg-[#F58220]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#092D63]/95 px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] text-white shadow-md backdrop-blur-md transition-colors hover:bg-[#F58220]"
                   >
                     <MapIcon className="h-3.5 w-3.5" />
                     <span>Master Map</span>
@@ -563,7 +563,7 @@ export function VirtualWorkshop() {
               <button
                 type="button"
                 onClick={handleResetOverview}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#092D63]/92 px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] text-white shadow-md backdrop-blur-md transition-colors hover:bg-[#F58220]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#092D63]/95 px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] text-white shadow-md backdrop-blur-md transition-colors hover:bg-[#F58220]"
               >
                 <HomeIcon className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Overview</span>
@@ -579,7 +579,7 @@ export function VirtualWorkshop() {
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] shadow-md backdrop-blur-md transition-colors ${
                       mode === 'walkthrough'
                         ? 'border-white bg-[#F58220] text-white'
-                        : 'border-white/25 bg-[#092D63]/92 text-white hover:bg-[#F58220]'
+                        : 'border-white/25 bg-[#092D63]/95 text-white hover:bg-[#F58220]'
                     }`}
                   >
                     <Footprints className="h-3.5 w-3.5" />
@@ -596,7 +596,7 @@ export function VirtualWorkshop() {
                         className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] shadow-md backdrop-blur-md transition-colors ${
                           showLabels
                             ? 'border-[#F58220] bg-white text-[#092D63]'
-                            : 'border-white/25 bg-[#092D63]/92 text-white hover:bg-[#F58220]'
+                            : 'border-white/25 bg-[#092D63]/95 text-white hover:bg-[#F58220]'
                         }`}
                       >
                         <Tag className="h-3.5 w-3.5" />
@@ -609,7 +609,7 @@ export function VirtualWorkshop() {
                         className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 font-heading text-[10px] font-semibold uppercase tracking-[0.08em] shadow-md backdrop-blur-md transition-colors ${
                           showRoof
                             ? 'border-[#F58220] bg-white text-[#092D63]'
-                            : 'border-white/25 bg-[#092D63]/92 text-white hover:bg-[#F58220]'
+                            : 'border-white/25 bg-[#092D63]/95 text-white hover:bg-[#F58220]'
                         }`}
                       >
                         <Layers className="h-3.5 w-3.5" />
@@ -624,7 +624,7 @@ export function VirtualWorkshop() {
                 type="button"
                 onClick={toggleFullscreen}
                 aria-label="Toggle fullscreen"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 bg-[#092D63]/92 text-white shadow-md backdrop-blur-md transition-colors hover:bg-[#F58220]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 bg-[#092D63]/95 text-white shadow-md backdrop-blur-md transition-colors hover:bg-[#F58220]"
               >
                 {isFullscreen ? (
                   <Minimize2 className="h-4 w-4" />
@@ -649,7 +649,7 @@ export function VirtualWorkshop() {
 
             {mode === 'orbit' ? (
               !cinematicActive && (
-                <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-white/25 bg-[#092D63]/88 px-4 py-1.5 font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md md:flex">
+                <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-white/25 bg-[#092D63]/90 px-4 py-1.5 font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md md:flex">
                   <MousePointerClick className="h-3.5 w-3.5 text-[#F58220]" />
                   <span>
                     {isMaster

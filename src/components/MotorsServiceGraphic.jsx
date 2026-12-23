@@ -470,7 +470,7 @@ function TinWorkPaintingGraphic() {
         </svg>
 
         {/* Bottom 4-Stage Process Strip */}
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 border-t border-white/10 bg-[#051630]/92 px-4 py-3 backdrop-blur-sm">
+        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 border-t border-white/10 bg-[#051630]/95 px-4 py-3 backdrop-blur-sm">
           {PAINT_STEPS.map((label, idx) => {
             const active = idx === stepIdx;
             return (

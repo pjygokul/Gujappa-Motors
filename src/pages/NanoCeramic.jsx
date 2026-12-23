@@ -37,7 +37,7 @@ export function NanoCeramic() {
             alt={business.imageAlt}
             className="h-full w-full object-cover object-center opacity-50"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#171C25]/96 via-[#092B59]/78 to-[#171C25]/45" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#171C25]/95 via-[#092B59]/80 to-[#171C25]/45" />
         </div>
 
         <div className="container-gujappa relative z-10">

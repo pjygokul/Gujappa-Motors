@@ -36,7 +36,7 @@ export function WorkshopHotspots({
                   ? 'scale-110 border-white bg-[#F58220] text-white'
                   : isHovered
                   ? 'scale-105 border-[#F58220] bg-[#092D63] text-white'
-                  : 'border-white/30 bg-[#092D63]/86 text-white hover:border-[#F58220] hover:bg-[#F58220]'
+                  : 'border-white/30 bg-[#092D63]/90 text-white hover:border-[#F58220] hover:bg-[#F58220]'
               }`}
             >
               <span

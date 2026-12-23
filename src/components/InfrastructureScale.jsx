@@ -49,7 +49,7 @@ export function InfrastructureScale() {
             return (
               <div
                 key={stat.id}
-                className="group rounded-lg border border-white/12 bg-white/[0.04] p-7 backdrop-blur-sm transition-all duration-300 hover:border-gujappa-orange/60 hover:bg-white/[0.07]"
+                className="group rounded-lg border border-white/15 bg-white/[0.04] p-7 backdrop-blur-sm transition-all duration-300 hover:border-gujappa-orange/60 hover:bg-white/[0.07]"
               >
                 <div className="flex items-center justify-between">
                   <span className="flex h-11 w-11 items-center justify-center rounded-md bg-gujappa-orange/15 text-gujappa-orange">

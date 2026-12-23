@@ -43,7 +43,7 @@ export function BusinessVerticalPage({
             alt={business.imageAlt}
             className="h-full w-full object-cover object-center opacity-50"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#061D3D]/95 via-[#092B59]/82 to-[#061D3D]/45" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#061D3D]/95 via-[#092B59]/80 to-[#061D3D]/45" />
         </div>
 
         <div className="container-gujappa relative z-10">

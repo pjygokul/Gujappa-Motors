@@ -16,7 +16,7 @@ export function WorkshopNavigation({ zones, groups, selectedZoneId, onSelectZone
       <button
         type="button"
         onClick={onToggle}
-        className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-2 rounded-lg border border-white/25 bg-[#092D63]/92 px-3.5 py-2.5 font-heading text-[11px] font-semibold uppercase tracking-[0.1em] text-white shadow-lg backdrop-blur-md transition-colors hover:bg-[#F58220] md:bottom-auto md:top-3"
+        className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-2 rounded-lg border border-white/25 bg-[#092D63]/95 px-3.5 py-2.5 font-heading text-[11px] font-semibold uppercase tracking-[0.1em] text-white shadow-lg backdrop-blur-md transition-colors hover:bg-[#F58220] md:bottom-auto md:top-3"
       >
         <MapPin className="h-3.5 w-3.5 text-[#F58220]" />
         <span>Zones ({zones.length})</span>
@@ -36,7 +36,7 @@ export function WorkshopNavigation({ zones, groups, selectedZoneId, onSelectZone
 
       <aside
         aria-label="Workshop zones navigation"
-        className="absolute bottom-3 left-3 top-3 z-40 flex w-[min(288px,calc(100%-24px))] flex-col overflow-hidden rounded-xl border border-white/20 bg-white/97 shadow-2xl backdrop-blur-md md:z-20 md:w-[268px]"
+        className="absolute bottom-3 left-3 top-3 z-40 flex w-[min(288px,calc(100%-24px))] flex-col overflow-hidden rounded-xl border border-gujappa-border bg-white shadow-2xl md:z-20 md:w-[268px]"
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gujappa-border bg-[#092D63] px-4 py-3 text-white">
           <div className="flex items-center gap-2">
