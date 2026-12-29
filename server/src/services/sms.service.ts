@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { AppError } from '../utils/errors';
 
 export interface SmsDispatchResult {
   delivered: boolean;
@@ -26,8 +27,18 @@ export async function sendOtpSms(mobile: string, otp: string): Promise<SmsDispat
 
   if (env.SMS_PROVIDER === 'msg91') {
     if (!env.MSG91_AUTH_KEY || !env.MSG91_TEMPLATE_ID) {
-      console.error('[MSG91] Missing MSG91_AUTH_KEY or MSG91_TEMPLATE_ID environment variable.');
-      throw new Error('SMS provider is not fully configured (missing MSG91_AUTH_KEY or MSG91_TEMPLATE_ID).');
+      const missing = [
+        !env.MSG91_AUTH_KEY ? 'MSG91_AUTH_KEY' : null,
+        !env.MSG91_TEMPLATE_ID ? 'MSG91_TEMPLATE_ID' : null,
+      ]
+        .filter(Boolean)
+        .join(' and ');
+      console.error(`[MSG91] Missing ${missing} environment variable.`);
+      throw new AppError(
+        503,
+        `SMS OTP service is not configured yet (missing ${missing}).`,
+        'SMS_NOT_CONFIGURED'
+      );
     }
     const cleanMobile = mobile.replace(/\D/g, '');
     const res = await fetch('https://control.msg91.com/api/v5/otp', {
@@ -53,7 +64,11 @@ export async function sendOtpSms(mobile: string, otp: string): Promise<SmsDispat
     if (!res.ok || parsed.type === 'error') {
       const reason = parsed.message || rawText.slice(0, 200) || `HTTP ${res.status}`;
       console.error(`[MSG91] OTP dispatch failed (HTTP ${res.status}): ${reason}`);
-      throw new Error(`MSG91 dispatch failed: ${reason}`);
+      throw new AppError(
+        502,
+        `Unable to send OTP via SMS right now (${reason}).`,
+        'SMS_DISPATCH_FAILED'
+      );
     }
     console.info(`[MSG91] OTP accepted for ${mobile.replace(/(\+\d{2})\d{6}(\d{4})/, '$1******$2')} (request_id=${parsed.request_id || 'n/a'})`);
     return { delivered: true, provider: 'msg91' };
@@ -61,7 +76,7 @@ export async function sendOtpSms(mobile: string, otp: string): Promise<SmsDispat
 
   if (env.SMS_PROVIDER === 'twilio') {
     if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM_NUMBER) {
-      throw new Error('Twilio credentials must be configured.');
+      throw new AppError(503, 'SMS OTP service is not configured yet (missing Twilio credentials).', 'SMS_NOT_CONFIGURED');
     }
     const url = `https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages.json`;
     const auth = Buffer.from(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`).toString('base64');
