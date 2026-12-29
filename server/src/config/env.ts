@@ -18,6 +18,10 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true' || isProd),
+  ALLOW_CUSTOMER_NAME_MOBILE_LOGIN: z
+    .string()
+    .optional()
+    .transform((v) => v !== 'false'),
   OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().max(30).default(5),
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().max(300).default(60),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().max(10).default(5),

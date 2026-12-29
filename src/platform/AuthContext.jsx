@@ -102,6 +102,17 @@ export function PlatformAuthProvider({ children }) {
     return res.customer;
   }, []);
 
+  const customerBasicLogin = useCallback(async (fullName, mobile) => {
+    const res = await apiRequest('/auth/customer/login-basic', {
+      method: 'POST',
+      scope: 'public',
+      body: { fullName, mobile },
+    });
+    setToken('customer', res.accessToken);
+    setCustomer(res.customer);
+    return res.customer;
+  }, []);
+
   const customerLogout = useCallback(async () => {
     try {
       await apiRequest('/auth/logout', { method: 'POST', scope: 'customer' });
@@ -125,6 +136,7 @@ export function PlatformAuthProvider({ children }) {
         customerReady,
         sendCustomerOtp,
         verifyCustomerOtp,
+        customerBasicLogin,
         customerLogout,
         refreshCustomer,
       }}

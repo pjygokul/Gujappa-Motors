@@ -50,6 +50,14 @@ const otpVerifyLimiter = rateLimit({
   message: { success: false, code: 'RATE_LIMITED', message: 'Too many verification attempts. Please try again later.' },
 });
 
+const customerBasicLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, code: 'RATE_LIMITED', message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' },
+});
+
 function setRefreshCookie(res: import('express').Response, token: string) {
   res.cookie(REFRESH_COOKIE, token, {
     httpOnly: true,
@@ -429,6 +437,93 @@ router.post(
       actorType: 'CUSTOMER',
       actorId: customer.id,
       action: 'CUSTOMER_LOGIN',
+      entityType: 'Customer',
+      entityId: customer.id,
+      ipAddress: req.ip,
+    });
+
+    res.json({
+      success: true,
+      accessToken,
+      customer: {
+        id: customer.id,
+        fullName: customer.fullName,
+        mobile: customer.mobile,
+        email: customer.email,
+      },
+    });
+  })
+);
+
+const customerBasicLoginSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  mobile: z.string().trim().min(10).max(16),
+});
+
+router.post(
+  '/customer/login-basic',
+  customerBasicLimiter,
+  validateBody(customerBasicLoginSchema),
+  asyncHandler(async (req, res) => {
+    if (!env.ALLOW_CUSTOMER_NAME_MOBILE_LOGIN) {
+      throw badRequest(
+        'Name & Mobile sign-in is disabled. Please sign in with Mobile OTP.',
+        'BASIC_LOGIN_DISABLED'
+      );
+    }
+
+    const body = req.body as z.infer<typeof customerBasicLoginSchema>;
+    const normalized = normalizeMobile(body.mobile);
+    const submittedName = body.fullName.trim().replace(/\s+/g, ' ').toLowerCase();
+
+    const customer = await prisma.customer.findUnique({
+      where: { mobile: normalized },
+      select: { id: true, fullName: true, mobile: true, email: true, isActive: true },
+    });
+
+    const storedName = customer?.fullName.trim().replace(/\s+/g, ' ').toLowerCase() ?? '';
+    if (!customer || !customer.isActive || storedName !== submittedName) {
+      // Uniform error avoids revealing whether mobile or name exists
+      throw unauthorized(
+        'Customer name and mobile number do not match a registered account.',
+        'INVALID_CUSTOMER_CREDENTIALS'
+      );
+    }
+
+    const session = await prisma.userSession.create({
+      data: {
+        actorType: 'CUSTOMER',
+        customerId: customer.id,
+        refreshTokenHash: sha256(`${customer.id}:${Date.now()}:${Math.random()}`),
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent') ?? null,
+        expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+      },
+    });
+
+    const refreshToken = signRefreshToken({
+      sub: customer.id,
+      actorType: 'CUSTOMER',
+      sid: session.id,
+    });
+
+    await prisma.userSession.update({
+      where: { id: session.id },
+      data: { refreshTokenHash: sha256(refreshToken) },
+    });
+
+    const accessToken = signAccessToken({
+      sub: customer.id,
+      actorType: 'CUSTOMER',
+      mobile: customer.mobile,
+    });
+
+    setRefreshCookie(res, refreshToken);
+
+    await logAudit({
+      actorType: 'CUSTOMER',
+      actorId: customer.id,
+      action: 'CUSTOMER_LOGIN_BASIC',
       entityType: 'Customer',
       entityId: customer.id,
       ipAddress: req.ip,
