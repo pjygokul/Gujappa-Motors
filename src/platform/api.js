@@ -123,3 +123,46 @@ export async function downloadAuthenticatedFile(path, filename, scope = 'custome
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+export async function printAuthenticatedPdf(path, scope = 'admin') {
+  const token = getToken(scope);
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    let msg = `Print preview failed (${res.status})`;
+    try {
+      const json = await res.json();
+      if (json?.message) msg = json.message;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(msg, res.status);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  if (win) {
+    win.addEventListener('load', () => {
+      try {
+        win.print();
+      } catch {
+        // user can still print directly from opened PDF tab
+      }
+    });
+  } else {
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.src = url;
+    document.body.appendChild(iframe);
+    iframe.onload = () => {
+      iframe.contentWindow?.print();
+      setTimeout(() => {
+        iframe.remove();
+        URL.revokeObjectURL(url);
+      }, 60000);
+    };
+  }
+}

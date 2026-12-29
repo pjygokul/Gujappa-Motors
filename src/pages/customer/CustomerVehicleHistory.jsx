@@ -29,6 +29,7 @@ export default function CustomerVehicleHistory() {
 
   const vehicle = data?.vehicle;
   const history = data?.history || [];
+  const isCurrentOwner = data?.isCurrentOwner !== false;
 
   return (
     <div>
@@ -63,6 +64,24 @@ export default function CustomerVehicleHistory() {
 
       <ErrorBanner message={error} onRetry={load} />
 
+      {!loading && vehicle && (
+        <div className={`mb-5 rounded-xl border px-4 py-3 text-xs ${
+          isCurrentOwner
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            : 'border-slate-200 bg-slate-50 text-slate-700'
+        }`}>
+          {isCurrentOwner ? (
+            <span>
+              <strong>Complete Vehicle History:</strong> As the current owner, you can view all past service records for this vehicle, including maintenance performed under previous ownership (previous owners&apos; personal details remain hidden for privacy).
+            </span>
+          ) : (
+            <span>
+              <strong>Previous Ownership Archive:</strong> Showing all service reports recorded during your ownership period ({formatDate(data?.ownershipStart)} → {data?.ownershipEnd ? formatDate(data.ownershipEnd) : 'Transferred'}). Subsequent services performed for later owners are not shown.
+            </span>
+          )}
+        </div>
+      )}
+
       {loading ? (
         <LoadingBlock />
       ) : history.length === 0 ? (
@@ -77,7 +96,18 @@ export default function CustomerVehicleHistory() {
 
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                   <div>
-                    <h2 className="font-heading text-lg font-bold text-gujappa-navy">{h.serviceType}</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-heading text-lg font-bold text-gujappa-navy">{h.serviceType}</h2>
+                      {h.ownershipPeriod === 'PREVIOUS_OWNER' ? (
+                        <span className="rounded-full border border-gujappa-orange/30 bg-gujappa-orange-soft px-2.5 py-0.5 font-heading text-[9.5px] font-bold uppercase tracking-[0.06em] text-gujappa-orange">
+                          Previous Owner Period
+                        </span>
+                      ) : (
+                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-heading text-[9.5px] font-bold uppercase tracking-[0.06em] text-emerald-700">
+                          Your Ownership
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-gujappa-muted">
                       <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5 text-gujappa-orange" />{formatDate(h.serviceDate)}</span>
                       <span className="inline-flex items-center gap-1"><Gauge className="h-3.5 w-3.5 text-gujappa-orange" />{(h.odometerReading || 0).toLocaleString('en-IN')} km</span>

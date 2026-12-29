@@ -894,7 +894,7 @@ router.put(
     });
     if (!existing) throw notFound('Job card not found');
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       if (data.items) {
         await tx.jobCardItem.deleteMany({ where: { jobCardId: existing.id } });
         await tx.jobCardItem.createMany({
@@ -937,8 +937,130 @@ router.put(
         include: { items: true },
       });
 
-      // Automatically write immutable ServiceHistory entry when job completes!
+      let generatedInvoice: { id: string; invoiceNumber: string; totalAmount: number; paymentStatus: string } | null = null;
+
+      // Automatically create an UNPAID invoice in Sales & Billing AND write immutable ServiceHistory when job completes!
       if (becomingCompleted) {
+        let linkedInvoiceId = existing.invoice?.id ?? null;
+        let linkedInvoiceTotal = existing.invoice ? toNumber(existing.invoice.totalAmount) : estimated;
+
+        if (!existing.invoice) {
+          const billableItems =
+            nextItems.length > 0
+              ? nextItems.map((it) => {
+                  const qty = toNumber(it.quantity);
+                  const rate = toNumber(it.unitPrice);
+                  const gstRate = toNumber(it.gstRate);
+                  const gross = round2(qty * rate);
+                  const tax = round2((gross * gstRate) / 100);
+                  return {
+                    itemType: it.itemType,
+                    serviceId: it.serviceId,
+                    productId: it.productId,
+                    description: it.description,
+                    quantity: qty,
+                    unitPrice: rate,
+                    discount: 0,
+                    gstRate,
+                    taxAmount: tax,
+                    lineTotal: round2(gross + tax),
+                    gross,
+                  };
+                })
+              : [
+                  {
+                    itemType: 'SERVICE' as JobItemType,
+                    serviceId: null,
+                    productId: null,
+                    description: jc.serviceType,
+                    quantity: 1,
+                    unitPrice: 0,
+                    discount: 0,
+                    gstRate: 18,
+                    taxAmount: 0,
+                    lineTotal: 0,
+                    gross: 0,
+                  },
+                ];
+
+          const subtotal = round2(billableItems.reduce((s, i) => s + i.gross, 0));
+          const taxAmount = round2(billableItems.reduce((s, i) => s + i.taxAmount, 0));
+          const cgstAmount = round2(taxAmount / 2);
+          const sgstAmount = round2(taxAmount - cgstAmount);
+          const totalAmount = round2(subtotal + taxAmount);
+
+          const autoInv = await tx.invoice.create({
+            data: {
+              invoiceNumber: generateCode('GJ-GST'),
+              isGst: true,
+              customerId: jc.customerId,
+              vehicleId: jc.vehicleId,
+              branchId: jc.branchId,
+              jobCardId: jc.id,
+              subtotal,
+              discountAmount: 0,
+              taxableAmount: subtotal,
+              cgstAmount,
+              sgstAmount,
+              igstAmount: 0,
+              taxAmount,
+              totalAmount,
+              paidAmount: 0,
+              balanceAmount: totalAmount,
+              paymentStatus: 'UNPAID',
+              notes: `Auto-generated from completed Job Card ${jc.jobNumber} (${jc.serviceType}). Mark as Paid once payment is received.`,
+              items: {
+                create: billableItems.map((bi) => ({
+                  itemType: bi.itemType,
+                  serviceId: bi.serviceId,
+                  productId: bi.productId,
+                  description: bi.description,
+                  quantity: bi.quantity,
+                  unitPrice: bi.unitPrice,
+                  discount: bi.discount,
+                  gstRate: bi.gstRate,
+                  taxAmount: bi.taxAmount,
+                  lineTotal: bi.lineTotal,
+                })),
+              },
+            },
+          });
+
+          // Deduct stock for any inventory products consumed on this job card
+          for (const bi of billableItems) {
+            if (bi.productId) {
+              const invRow = await tx.inventory.findUnique({
+                where: { productId_branchId: { productId: bi.productId, branchId: jc.branchId } },
+              });
+              if (invRow) {
+                await tx.inventory.update({
+                  where: { id: invRow.id },
+                  data: { stockQty: Math.max(0, invRow.stockQty - Math.round(bi.quantity)) },
+                });
+                await tx.stockMovement.create({
+                  data: {
+                    productId: bi.productId,
+                    branchId: jc.branchId,
+                    type: 'JOB_ISSUE',
+                    quantity: -Math.round(bi.quantity),
+                    reference: autoInv.invoiceNumber,
+                    createdById: req.auth!.sub,
+                  },
+                });
+              }
+            }
+          }
+
+          linkedInvoiceId = autoInv.id;
+          linkedInvoiceTotal = totalAmount;
+          generatedInvoice = {
+            id: autoInv.id,
+            invoiceNumber: autoInv.invoiceNumber,
+            totalAmount,
+            paymentStatus: autoInv.paymentStatus,
+          };
+        }
+
         const parts = nextItems
           .filter((i) => i.itemType === 'PART' || i.itemType === 'ACCESSORY' || i.itemType === 'CONSUMABLE')
           .map((i) => ({ name: i.description, quantity: toNumber(i.quantity), unitPrice: toNumber(i.unitPrice) }));
@@ -959,14 +1081,15 @@ router.put(
             partsReplaced: parts,
             labourCharges,
             partsCharges,
-            invoiceAmount: existing.invoice ? existing.invoice.totalAmount : estimated,
+            invoiceId: linkedInvoiceId,
+            invoiceAmount: linkedInvoiceTotal,
           },
           create: {
             vehicleId: jc.vehicleId,
             customerId: jc.customerId,
             branchId: jc.branchId,
             jobCardId: jc.id,
-            invoiceId: existing.invoice?.id ?? null,
+            invoiceId: linkedInvoiceId,
             advisorId: jc.advisorId,
             serviceDate: new Date(),
             odometerReading: jc.odometerIn,
@@ -977,11 +1100,11 @@ router.put(
             partsReplaced: parts,
             labourCharges,
             partsCharges,
-            invoiceAmount: existing.invoice ? existing.invoice.totalAmount : estimated,
+            invoiceAmount: linkedInvoiceTotal,
           },
         });
       }
-      return jc;
+      return { jc, generatedInvoice };
     });
 
     await logAudit({
@@ -990,11 +1113,14 @@ router.put(
       userId: req.auth!.sub,
       action: 'JOBCARD_UPDATE',
       entityType: 'JobCard',
-      entityId: updated.id,
-      metadata: { status: updated.status },
+      entityId: result.jc.id,
+      metadata: {
+        status: result.jc.status,
+        ...(result.generatedInvoice ? { autoInvoiceNumber: result.generatedInvoice.invoiceNumber } : {}),
+      },
       ipAddress: req.ip,
     });
-    res.json({ success: true, data: updated });
+    res.json({ success: true, data: result.jc, generatedInvoice: result.generatedInvoice });
   })
 );
 
@@ -1048,6 +1174,7 @@ router.get(
         customer: { select: { id: true, fullName: true, mobile: true } },
         vehicle: { select: { id: true, registrationNumber: true, manufacturer: true, model: true } },
         branch: { select: { id: true, name: true, code: true } },
+        jobCard: { select: { id: true, jobNumber: true, serviceType: true } },
         items: true,
         payments: { orderBy: { paidAt: 'desc' } },
       },
@@ -1069,6 +1196,19 @@ router.get(
         totalAmount: toNumber(inv.totalAmount),
         paidAmount: toNumber(inv.paidAmount),
         balanceAmount: toNumber(inv.balanceAmount),
+        items: inv.items.map((it) => ({
+          ...it,
+          quantity: toNumber(it.quantity),
+          unitPrice: toNumber(it.unitPrice),
+          discount: toNumber(it.discount),
+          gstRate: toNumber(it.gstRate),
+          taxAmount: toNumber(it.taxAmount),
+          lineTotal: toNumber(it.lineTotal),
+        })),
+        payments: inv.payments.map((p) => ({
+          ...p,
+          amount: toNumber(p.amount),
+        })),
       })),
     });
   })
@@ -1289,8 +1429,19 @@ router.put(
   validateBody(invoiceUpdateSchema),
   asyncHandler(async (req, res) => {
     const d = req.body as z.infer<typeof invoiceUpdateSchema>;
+    const existing = await prisma.invoice.findUnique({ where: { id: routeParam(req.params.id) } });
+    if (!existing) throw notFound('Invoice not found');
+
+    // Enforce real payment ledger: cannot manually flip to PAID without recording payment received
+    if (d.paymentStatus === 'PAID' && toNumber(existing.balanceAmount) > 0) {
+      throw badRequest(
+        'Cannot mark invoice as PAID without recording the payment received. Use "Mark Paid / Record Payment" instead.',
+        'PAYMENT_REQUIRED'
+      );
+    }
+
     const updated = await prisma.invoice.update({
-      where: { id: routeParam(req.params.id) },
+      where: { id: existing.id },
       data: {
         ...(d.notes !== undefined ? { notes: d.notes || null } : {}),
         ...(d.dueAt !== undefined ? { dueAt: d.dueAt ? new Date(d.dueAt) : null } : {}),

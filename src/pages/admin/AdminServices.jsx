@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus, Wrench, Trash2, Edit2 } from 'lucide-react';
 import { apiRequest } from '../../platform/api';
 import { usePlatformAuth } from '../../platform/AuthContext';
@@ -49,6 +50,7 @@ export default function AdminServices() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(null);
   const [form, setForm] = useState(EMPTY_JOB);
 
   const load = useCallback(async (st = 'ALL') => {
@@ -147,7 +149,10 @@ export default function AdminServices() {
       };
 
       if (editing) {
-        await apiRequest(`/admin/job-cards/${editing.id}`, { method: 'PUT', body: payload });
+        const res = await apiRequest(`/admin/job-cards/${editing.id}`, { method: 'PUT', body: payload });
+        if (res.generatedInvoice) {
+          setNotice(res.generatedInvoice);
+        }
       } else {
         await apiRequest('/admin/job-cards', {
           method: 'POST',
@@ -166,7 +171,10 @@ export default function AdminServices() {
 
   const changeStatus = async (jobId, status) => {
     try {
-      await apiRequest(`/admin/job-cards/${jobId}`, { method: 'PUT', body: { status } });
+      const res = await apiRequest(`/admin/job-cards/${jobId}`, { method: 'PUT', body: { status } });
+      if (res.generatedInvoice) {
+        setNotice(res.generatedInvoice);
+      }
       await load(filterStatus);
     } catch (err) {
       setError(err.message);
@@ -190,6 +198,17 @@ export default function AdminServices() {
       />
 
       <ErrorBanner message={error} onRetry={() => load(filterStatus)} />
+
+      {notice && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+          <span>
+            <strong>Job Completed!</strong> Invoice <strong>{notice.invoiceNumber}</strong> ({formatINR(notice.totalAmount)}) was automatically created as <strong>UNPAID</strong> in Sales &amp; Billing with all service items.
+          </span>
+          <Link to="/admin/sales" className="rounded-lg bg-gujappa-navy px-3 py-1.5 font-heading text-[10px] font-bold uppercase tracking-[0.08em] text-white hover:bg-gujappa-orange">
+            Open Sales &amp; Billing →
+          </Link>
+        </div>
+      )}
 
       <div className="mb-5 flex flex-wrap gap-2">
         {['ALL', ...STATUSES].map((st) => (

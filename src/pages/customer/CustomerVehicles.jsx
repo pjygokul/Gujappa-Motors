@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Car, ArrowRight, Fuel, Gauge } from 'lucide-react';
 import { apiRequest } from '../../platform/api';
+import { formatDate } from '../../platform/format';
 import { EmptyState, ErrorBanner, LoadingBlock, PageHeader } from '../../platform/PlatformUI';
 
 export default function CustomerVehicles() {
@@ -46,14 +47,21 @@ export default function CustomerVehicles() {
                 <span className="rounded bg-gujappa-navy px-3 py-1 font-heading text-xs font-bold tracking-[0.12em] text-white">
                   {v.registrationNumber}
                 </span>
-                {v.isCurrentOwner && (
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">Active</span>
+                {v.isCurrentOwner ? (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">Current Owner</span>
+                ) : (
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">Previous Owner</span>
                 )}
               </div>
               <h2 className="mt-4 font-heading text-xl font-bold text-gujappa-navy">
                 {v.manufacturer} {v.model}
               </h2>
               <p className="text-sm text-gujappa-muted">{v.variant || 'Standard Variant'}</p>
+              {!v.isCurrentOwner && (
+                <p className="mt-1.5 text-[11px] font-medium text-gujappa-orange">
+                  Owned: {formatDate(v.ownershipStart)} → {v.ownershipEnd ? formatDate(v.ownershipEnd) : 'Transferred'}
+                </p>
+              )}
               <div className="mt-4 grid grid-cols-2 gap-2 border-y border-gujappa-border py-3 text-xs">
                 <div className="flex items-center gap-1.5 text-gujappa-text">
                   <Fuel className="h-3.5 w-3.5 text-gujappa-orange" />
