@@ -71,6 +71,7 @@ export default function AdminCustomers() {
       state: c.state || 'Tamil Nadu',
       gstNumber: c.gstNumber || '',
       notes: c.notes || '',
+      isActive: c.isActive !== false,
     });
     setModalOpen(true);
   };
@@ -259,6 +260,18 @@ export default function AdminCustomers() {
             <label className={labelClass}>Notes</label>
             <textarea rows={2} className={inputClass} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
+          {editing && (
+            <div className="sm:col-span-2">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-gujappa-navy">
+                <input
+                  type="checkbox"
+                  checked={form.isActive !== false}
+                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                />
+                Customer Account Active
+              </label>
+            </div>
+          )}
           <div className="flex justify-end gap-2 sm:col-span-2">
             <button type="button" onClick={() => setModalOpen(false)} className="btn-outline-navy !py-2.5 !px-5">Cancel</button>
             <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">{saving ? 'Saving…' : 'Save Customer'}</button>

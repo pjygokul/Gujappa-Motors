@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Search, Car, ArrowRightLeft } from 'lucide-react';
+import { Plus, Search, Car, ArrowRightLeft, Edit2 } from 'lucide-react';
 import { apiRequest } from '../../platform/api';
+import { usePlatformAuth } from '../../platform/AuthContext';
 import { formatDate } from '../../platform/format';
 import {
   EmptyState,
@@ -8,6 +9,7 @@ import {
   LoadingBlock,
   Modal,
   PageHeader,
+  StatusPill,
   inputClass,
   labelClass,
 } from '../../platform/PlatformUI';
@@ -20,17 +22,25 @@ const EMPTY_VEHICLE = {
   fuelType: 'PETROL',
   manufactureYear: '',
   color: '',
+  vin: '',
+  engineNumber: '',
   currentOdometer: 0,
+  notes: '',
+  isActive: true,
   customerId: '',
 };
 
 export default function AdminVehicles() {
+  const { hasPermission } = usePlatformAuth();
+  const canEdit = hasPermission('vehicles.write');
+
   const [vehicles, setVehicles] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [transferTarget, setTransferTarget] = useState(null);
   const [newOwnerId, setNewOwnerId] = useState('');
   const [form, setForm] = useState(EMPTY_VEHICLE);
@@ -57,21 +67,64 @@ export default function AdminVehicles() {
     load();
   }, [load]);
 
+  const openCreate = () => {
+    setEditing(null);
+    setForm(EMPTY_VEHICLE);
+    setModalOpen(true);
+  };
+
+  const openEdit = (v) => {
+    setEditing(v);
+    setForm({
+      registrationNumber: v.registrationNumber || '',
+      manufacturer: v.manufacturer || '',
+      model: v.model || '',
+      variant: v.variant || '',
+      fuelType: v.fuelType || 'PETROL',
+      manufactureYear: v.manufactureYear ?? '',
+      color: v.color || '',
+      vin: v.vin || '',
+      engineNumber: v.engineNumber || '',
+      currentOdometer: v.currentOdometer ?? 0,
+      notes: v.notes || '',
+      isActive: v.isActive !== false,
+      customerId: '',
+    });
+    setModalOpen(true);
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError('');
     try {
-      await apiRequest('/admin/vehicles', {
-        method: 'POST',
-        body: {
-          ...form,
-          manufactureYear: form.manufactureYear ? Number(form.manufactureYear) : null,
-          currentOdometer: Number(form.currentOdometer || 0),
-          customerId: form.customerId || null,
-        },
-      });
+      const payload = {
+        registrationNumber: form.registrationNumber,
+        manufacturer: form.manufacturer,
+        model: form.model,
+        variant: form.variant || null,
+        fuelType: form.fuelType,
+        manufactureYear: form.manufactureYear ? Number(form.manufactureYear) : null,
+        color: form.color || null,
+        vin: form.vin?.trim() ? form.vin.trim() : null,
+        engineNumber: form.engineNumber?.trim() ? form.engineNumber.trim() : null,
+        currentOdometer: Number(form.currentOdometer || 0),
+        notes: form.notes || null,
+      };
+
+      if (editing) {
+        await apiRequest(`/admin/vehicles/${editing.id}`, {
+          method: 'PUT',
+          body: { ...payload, isActive: Boolean(form.isActive) },
+        });
+      } else {
+        await apiRequest('/admin/vehicles', {
+          method: 'POST',
+          body: { ...payload, customerId: form.customerId || null },
+        });
+      }
       setModalOpen(false);
+      setEditing(null);
       setForm(EMPTY_VEHICLE);
       await load(search);
     } catch (err) {
@@ -105,12 +158,14 @@ export default function AdminVehicles() {
       <PageHeader
         eyebrow="Fleet & Registry"
         title="Vehicles"
-        subtitle="Register vehicles, link customer accounts, and maintain full ownership history."
+        subtitle="Register vehicles, edit full vehicle specifications (admin only), link customer accounts, and maintain ownership history."
         actions={
-          <button type="button" onClick={() => setModalOpen(true)} className="btn-primary !py-2.5 !px-5">
-            <Plus className="h-4 w-4" />
-            Register Vehicle
-          </button>
+          canEdit && (
+            <button type="button" onClick={openCreate} className="btn-primary !py-2.5 !px-5">
+              <Plus className="h-4 w-4" />
+              Register Vehicle
+            </button>
+          )
         }
       />
 
@@ -161,10 +216,21 @@ export default function AdminVehicles() {
                   const prevOwners = v.ownerships?.filter((o) => !o.isCurrent) || [];
                   return (
                     <tr key={v.id} className="hover:bg-gujappa-silver/40">
-                      <td className="px-4 py-3 font-heading text-xs font-bold text-gujappa-navy">{v.registrationNumber}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-heading text-xs font-bold text-gujappa-navy">{v.registrationNumber}</p>
+                        {!v.isActive && (
+                          <div className="mt-1">
+                            <StatusPill status="CANCELLED">Inactive</StatusPill>
+                          </div>
+                        )}
+                      </td>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-gujappa-navy">{v.manufacturer} {v.model}</p>
-                        <p className="text-xs text-gujappa-muted">{v.variant || 'Standard'}{v.manufactureYear ? ` · ${v.manufactureYear}` : ''}</p>
+                        <p className="text-xs text-gujappa-muted">
+                          {v.variant || 'Standard'}
+                          {v.manufactureYear ? ` · ${v.manufactureYear}` : ''}
+                          {v.color ? ` · ${v.color}` : ''}
+                        </p>
                       </td>
                       <td className="px-4 py-3 text-xs">
                         <span className="font-semibold text-gujappa-text">{v.fuelType}</span>
@@ -185,17 +251,33 @@ export default function AdminVehicles() {
                       </td>
                       <td className="px-4 py-3 text-xs font-semibold text-gujappa-navy">{v._count?.serviceHistories ?? 0} visits</td>
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTransferTarget(v);
-                            setNewOwnerId('');
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
-                        >
-                          <ArrowRightLeft className="h-3 w-3" />
-                          Transfer
-                        </button>
+                        {canEdit ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(v)}
+                              className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
+                              title="Edit vehicle details"
+                            >
+                              <Edit2 className="h-3 w-3" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTransferTarget(v);
+                                setNewOwnerId('');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
+                              title="Transfer ownership"
+                            >
+                              <ArrowRightLeft className="h-3 w-3" />
+                              Transfer
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-gujappa-muted">Read only</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -206,7 +288,20 @@ export default function AdminVehicles() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Register Vehicle">
+      {/* Create / Edit Vehicle Modal (Admin Only) */}
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setEditing(null);
+        }}
+        title={editing ? `Edit Vehicle — ${editing.registrationNumber}` : 'Register Vehicle'}
+        subtitle={
+          editing
+            ? 'All edits are restricted to administrators and logged in Audit Logs.'
+            : 'Register a new vehicle and optionally link it to a customer.'
+        }
+      >
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className={labelClass}>Registration Number *</label>
@@ -235,26 +330,62 @@ export default function AdminVehicles() {
           <div>
             <label className={labelClass}>Year / Color</label>
             <div className="grid grid-cols-2 gap-2">
-              <input type="number" placeholder="Year" className={inputClass} value={form.manufactureYear} onChange={(e) => setForm({ ...form, manufactureYear: e.target.value })} />
+              <input type="number" min="1960" max="2035" placeholder="Year" className={inputClass} value={form.manufactureYear} onChange={(e) => setForm({ ...form, manufactureYear: e.target.value })} />
               <input placeholder="Color" className={inputClass} value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
             </div>
+          </div>
+          <div>
+            <label className={labelClass}>VIN / Chassis Number</label>
+            <input className={inputClass} placeholder="Optional" value={form.vin} onChange={(e) => setForm({ ...form, vin: e.target.value })} />
+          </div>
+          <div>
+            <label className={labelClass}>Engine Number</label>
+            <input className={inputClass} placeholder="Optional" value={form.engineNumber} onChange={(e) => setForm({ ...form, engineNumber: e.target.value })} />
           </div>
           <div>
             <label className={labelClass}>Odometer (km)</label>
             <input type="number" min="0" className={inputClass} value={form.currentOdometer} onChange={(e) => setForm({ ...form, currentOdometer: e.target.value })} />
           </div>
-          <div>
-            <label className={labelClass}>Link Customer</label>
-            <select className={inputClass} value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
-              <option value="">Select owner (optional)</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.fullName} ({c.mobile})</option>
-              ))}
-            </select>
+          {editing ? (
+            <div className="flex items-end pb-2.5">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-gujappa-navy">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.isActive)}
+                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                />
+                Vehicle Active
+              </label>
+            </div>
+          ) : (
+            <div>
+              <label className={labelClass}>Link Customer</label>
+              <select className={inputClass} value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
+                <option value="">Select owner (optional)</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>{c.fullName} ({c.mobile})</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="sm:col-span-2">
+            <label className={labelClass}>Notes</label>
+            <textarea rows={2} className={inputClass} placeholder="Optional vehicle notes…" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
           <div className="flex justify-end gap-2 sm:col-span-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="btn-outline-navy !py-2.5 !px-5">Cancel</button>
-            <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">{saving ? 'Saving…' : 'Register'}</button>
+            <button
+              type="button"
+              onClick={() => {
+                setModalOpen(false);
+                setEditing(null);
+              }}
+              className="btn-outline-navy !py-2.5 !px-5"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">
+              {saving ? 'Saving…' : editing ? 'Save Changes' : 'Register'}
+            </button>
           </div>
         </form>
       </Modal>

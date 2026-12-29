@@ -365,6 +365,7 @@ const vehicleSchema = z.object({
   engineNumber: z.string().trim().max(40).optional().nullable(),
   currentOdometer: z.coerce.number().int().min(0).default(0),
   notes: z.string().trim().max(1000).optional().nullable(),
+  isActive: z.boolean().optional(),
   customerId: z.string().optional().nullable(),
 });
 
@@ -451,8 +452,9 @@ router.put(
   validateBody(vehicleSchema.partial()),
   asyncHandler(async (req, res) => {
     const data = req.body as Partial<z.infer<typeof vehicleSchema>>;
+    const vehicleId = routeParam(req.params.id);
     const updated = await prisma.vehicle.update({
-      where: { id: routeParam(req.params.id) },
+      where: { id: vehicleId },
       data: {
         ...(data.registrationNumber !== undefined ? { registrationNumber: normalizeRegNumber(data.registrationNumber) } : {}),
         ...(data.manufacturer !== undefined ? { manufacturer: data.manufacturer } : {}),
@@ -461,9 +463,22 @@ router.put(
         ...(data.fuelType !== undefined ? { fuelType: data.fuelType } : {}),
         ...(data.manufactureYear !== undefined ? { manufactureYear: data.manufactureYear ?? null } : {}),
         ...(data.color !== undefined ? { color: data.color || null } : {}),
+        ...(data.vin !== undefined ? { vin: data.vin?.trim() ? data.vin.trim().toUpperCase() : null } : {}),
+        ...(data.engineNumber !== undefined ? { engineNumber: data.engineNumber?.trim() ? data.engineNumber.trim().toUpperCase() : null } : {}),
         ...(data.currentOdometer !== undefined ? { currentOdometer: data.currentOdometer } : {}),
         ...(data.notes !== undefined ? { notes: data.notes || null } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
       },
+    });
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.auth!.sub,
+      userId: req.auth!.sub,
+      action: 'VEHICLE_UPDATE',
+      entityType: 'Vehicle',
+      entityId: updated.id,
+      metadata: { registrationNumber: updated.registrationNumber, fields: Object.keys(data) },
+      ipAddress: req.ip,
     });
     res.json({ success: true, data: updated });
   })
@@ -547,6 +562,16 @@ router.put(
     const updated = await prisma.branch.update({
       where: { id: routeParam(req.params.id) },
       data: req.body as z.infer<typeof branchUpdateSchema>,
+    });
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.auth!.sub,
+      userId: req.auth!.sub,
+      action: 'BRANCH_UPDATE',
+      entityType: 'Branch',
+      entityId: updated.id,
+      metadata: { fields: Object.keys(req.body ?? {}) },
+      ipAddress: req.ip,
     });
     res.json({ success: true, data: updated });
   })
@@ -695,6 +720,16 @@ router.put(
         ...(data.salary !== undefined ? { salary: data.salary ?? null } : {}),
         ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
       },
+    });
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.auth!.sub,
+      userId: req.auth!.sub,
+      action: 'EMPLOYEE_UPDATE',
+      entityType: 'Employee',
+      entityId: updated.id,
+      metadata: { fields: Object.keys(data) },
+      ipAddress: req.ip,
     });
     res.json({ success: true, data: updated });
   })
@@ -1242,6 +1277,40 @@ router.get(
   })
 );
 
+const invoiceUpdateSchema = z.object({
+  notes: z.string().trim().max(1000).optional().nullable(),
+  dueAt: z.string().optional().nullable(),
+  paymentStatus: z.enum(['UNPAID', 'PARTIAL', 'PAID', 'CANCELLED']).optional(),
+});
+
+router.put(
+  '/invoices/:id',
+  requirePermission('invoices.write'),
+  validateBody(invoiceUpdateSchema),
+  asyncHandler(async (req, res) => {
+    const d = req.body as z.infer<typeof invoiceUpdateSchema>;
+    const updated = await prisma.invoice.update({
+      where: { id: routeParam(req.params.id) },
+      data: {
+        ...(d.notes !== undefined ? { notes: d.notes || null } : {}),
+        ...(d.dueAt !== undefined ? { dueAt: d.dueAt ? new Date(d.dueAt) : null } : {}),
+        ...(d.paymentStatus !== undefined ? { paymentStatus: d.paymentStatus } : {}),
+      },
+    });
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.auth!.sub,
+      userId: req.auth!.sub,
+      action: 'INVOICE_UPDATE',
+      entityType: 'Invoice',
+      entityId: updated.id,
+      metadata: { fields: Object.keys(d) },
+      ipAddress: req.ip,
+    });
+    res.json({ success: true, data: updated });
+  })
+);
+
 // ============================================================
 // SUPPLIERS, PRODUCTS & INVENTORY
 // ============================================================
@@ -1284,6 +1353,36 @@ router.post(
       },
     });
     res.status(201).json({ success: true, data: supplier });
+  })
+);
+
+router.put(
+  '/suppliers/:id',
+  requirePermission('inventory.write'),
+  validateBody(supplierSchema.partial()),
+  asyncHandler(async (req, res) => {
+    const d = req.body as Partial<z.infer<typeof supplierSchema>>;
+    const updated = await prisma.supplier.update({
+      where: { id: routeParam(req.params.id) },
+      data: {
+        ...(d.name !== undefined ? { name: d.name } : {}),
+        ...(d.contactPerson !== undefined ? { contactPerson: d.contactPerson || null } : {}),
+        ...(d.mobile !== undefined ? { mobile: d.mobile ? normalizeMobile(d.mobile) : null } : {}),
+        ...(d.email !== undefined ? { email: d.email || null } : {}),
+        ...(d.address !== undefined ? { address: d.address || null } : {}),
+        ...(d.gstNumber !== undefined ? { gstNumber: d.gstNumber || null } : {}),
+      },
+    });
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.auth!.sub,
+      userId: req.auth!.sub,
+      action: 'SUPPLIER_UPDATE',
+      entityType: 'Supplier',
+      entityId: updated.id,
+      ipAddress: req.ip,
+    });
+    res.json({ success: true, data: updated });
   })
 );
 
@@ -1402,6 +1501,46 @@ router.post(
       return created;
     });
     res.status(201).json({ success: true, data: product });
+  })
+);
+
+const productUpdateSchema = productSchema.partial().extend({
+  isActive: z.boolean().optional(),
+});
+
+router.put(
+  '/products/:id',
+  requirePermission('inventory.write'),
+  validateBody(productUpdateSchema),
+  asyncHandler(async (req, res) => {
+    const d = req.body as z.infer<typeof productUpdateSchema>;
+    const updated = await prisma.product.update({
+      where: { id: routeParam(req.params.id) },
+      data: {
+        ...(d.sku !== undefined ? { sku: d.sku.toUpperCase() } : {}),
+        ...(d.name !== undefined ? { name: d.name } : {}),
+        ...(d.category !== undefined ? { category: d.category } : {}),
+        ...(d.brand !== undefined ? { brand: d.brand || null } : {}),
+        ...(d.hsnCode !== undefined ? { hsnCode: d.hsnCode || null } : {}),
+        ...(d.unit !== undefined ? { unit: d.unit } : {}),
+        ...(d.costPrice !== undefined ? { costPrice: d.costPrice } : {}),
+        ...(d.sellingPrice !== undefined ? { sellingPrice: d.sellingPrice } : {}),
+        ...(d.gstRate !== undefined ? { gstRate: d.gstRate } : {}),
+        ...(d.supplierId !== undefined ? { supplierId: d.supplierId || null } : {}),
+        ...(d.description !== undefined ? { description: d.description || null } : {}),
+        ...(d.isActive !== undefined ? { isActive: d.isActive } : {}),
+      },
+    });
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.auth!.sub,
+      userId: req.auth!.sub,
+      action: 'PRODUCT_UPDATE',
+      entityType: 'Product',
+      entityId: updated.id,
+      ipAddress: req.ip,
+    });
+    res.json({ success: true, data: updated });
   })
 );
 

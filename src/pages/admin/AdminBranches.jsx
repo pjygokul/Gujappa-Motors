@@ -1,12 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, Phone, Clock, MapPin } from 'lucide-react';
+import { Building2, Phone, Clock, MapPin, Edit2 } from 'lucide-react';
 import { apiRequest } from '../../platform/api';
-import { ErrorBanner, LoadingBlock, PageHeader, StatusPill } from '../../platform/PlatformUI';
+import { usePlatformAuth } from '../../platform/AuthContext';
+import { ErrorBanner, LoadingBlock, Modal, PageHeader, StatusPill, inputClass, labelClass } from '../../platform/PlatformUI';
 
 export default function AdminBranches() {
+  const { hasPermission } = usePlatformAuth();
+  const canEdit = hasPermission('branches.write');
+
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    address: '',
+    phone: '',
+    secondaryPhone: '',
+    email: '',
+    gstNumber: '',
+    hoursMonSat: '',
+    hoursSunday: '',
+    isActive: true,
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -24,12 +41,56 @@ export default function AdminBranches() {
     load();
   }, [load]);
 
+  const openEdit = (b) => {
+    setEditing(b);
+    setForm({
+      name: b.name || '',
+      address: b.address || '',
+      phone: b.phone || '',
+      secondaryPhone: b.secondaryPhone || '',
+      email: b.email || '',
+      gstNumber: b.gstNumber || '',
+      hoursMonSat: b.hoursMonSat || '',
+      hoursSunday: b.hoursSunday || '',
+      isActive: b.isActive !== false,
+    });
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (!editing) return;
+    setSaving(true);
+    setError('');
+    try {
+      await apiRequest(`/admin/branches/${editing.id}`, {
+        method: 'PUT',
+        body: {
+          name: form.name,
+          address: form.address,
+          phone: form.phone || null,
+          secondaryPhone: form.secondaryPhone || null,
+          email: form.email || null,
+          gstNumber: form.gstNumber || null,
+          hoursMonSat: form.hoursMonSat || null,
+          hoursSunday: form.hoursSunday || null,
+          isActive: Boolean(form.isActive),
+        },
+      });
+      setEditing(null);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div>
       <PageHeader
         eyebrow="Divisions & Facilities"
         title="Branch Management"
-        subtitle="Official GUJAPPA business verticals operating in Pudukkottai."
+        subtitle="Official GUJAPPA business verticals operating in Pudukkottai. Edits are restricted to administrators."
       />
       <ErrorBanner message={error} onRetry={load} />
       {loading ? (
@@ -48,7 +109,19 @@ export default function AdminBranches() {
                     <h2 className="font-heading text-lg font-bold text-gujappa-navy">{b.name}</h2>
                   </div>
                 </div>
-                <StatusPill status={b.isActive ? 'ACTIVE' : 'CANCELLED'}>{b.isActive ? 'Active' : 'Inactive'}</StatusPill>
+                <div className="flex items-center gap-2">
+                  <StatusPill status={b.isActive ? 'ACTIVE' : 'CANCELLED'}>{b.isActive ? 'Active' : 'Inactive'}</StatusPill>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openEdit(b)}
+                      className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
+                    >
+                      <Edit2 className="h-3 w-3" />
+                      Edit
+                    </button>
+                  )}
+                </div>
               </div>
 
               <p className="mt-3 text-xs text-gujappa-muted">{b.vertical?.description}</p>
@@ -68,6 +141,29 @@ export default function AdminBranches() {
           ))}
         </div>
       )}
+
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit Branch — ${editing?.code || ''}`}>
+        <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><label className={labelClass}>Branch Name *</label><input required className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="sm:col-span-2"><label className={labelClass}>Address *</label><input required className={inputClass} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
+          <div><label className={labelClass}>Primary Phone</label><input className={inputClass} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+          <div><label className={labelClass}>Secondary Phone</label><input className={inputClass} value={form.secondaryPhone} onChange={(e) => setForm({ ...form, secondaryPhone: e.target.value })} /></div>
+          <div><label className={labelClass}>Email</label><input type="email" className={inputClass} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+          <div><label className={labelClass}>GSTIN</label><input className={inputClass} value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} /></div>
+          <div><label className={labelClass}>Mon–Sat Hours</label><input className={inputClass} value={form.hoursMonSat} onChange={(e) => setForm({ ...form, hoursMonSat: e.target.value })} /></div>
+          <div><label className={labelClass}>Sunday Hours</label><input className={inputClass} value={form.hoursSunday} onChange={(e) => setForm({ ...form, hoursSunday: e.target.value })} /></div>
+          <div className="sm:col-span-2">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-gujappa-navy">
+              <input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+              Branch Active
+            </label>
+          </div>
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <button type="button" onClick={() => setEditing(null)} className="btn-outline-navy !py-2.5 !px-5">Cancel</button>
+            <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">{saving ? 'Saving…' : 'Save Changes'}</button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

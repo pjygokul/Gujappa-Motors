@@ -1,29 +1,37 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, UserCog } from 'lucide-react';
+import { Plus, UserCog, Edit2 } from 'lucide-react';
 import { apiRequest } from '../../platform/api';
+import { usePlatformAuth } from '../../platform/AuthContext';
 import { EmptyState, ErrorBanner, LoadingBlock, Modal, PageHeader, StatusPill, inputClass, labelClass } from '../../platform/PlatformUI';
 
+const EMPTY_EMP = {
+  fullName: '',
+  mobile: '',
+  email: '',
+  designation: 'Service Advisor',
+  specialization: '',
+  branchId: '',
+  roleId: '',
+  salary: '',
+  isActive: true,
+  createLogin: false,
+  username: '',
+  password: '',
+};
+
 export default function AdminEmployees() {
+  const { hasPermission } = usePlatformAuth();
+  const canEdit = hasPermission('employees.write');
+
   const [employees, setEmployees] = useState([]);
   const [branches, setBranches] = useState([]);
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({
-    fullName: '',
-    mobile: '',
-    email: '',
-    designation: 'Service Advisor',
-    specialization: '',
-    branchId: '',
-    roleId: '',
-    salary: '',
-    createLogin: false,
-    username: '',
-    password: '',
-  });
+  const [form, setForm] = useState(EMPTY_EMP);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,21 +55,64 @@ export default function AdminEmployees() {
     load();
   }, [load]);
 
+  const openCreate = () => {
+    setEditing(null);
+    setForm(EMPTY_EMP);
+    setModalOpen(true);
+  };
+
+  const openEdit = (emp) => {
+    setEditing(emp);
+    setForm({
+      fullName: emp.fullName || '',
+      mobile: emp.mobile || '',
+      email: emp.email || '',
+      designation: emp.designation || '',
+      specialization: emp.specialization || '',
+      branchId: emp.branchId || emp.branch?.id || '',
+      roleId: emp.roleId || emp.role?.id || '',
+      salary: emp.salary ?? '',
+      isActive: emp.isActive !== false,
+      createLogin: false,
+      username: '',
+      password: '',
+    });
+    setModalOpen(true);
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError('');
     try {
-      await apiRequest('/admin/employees', {
-        method: 'POST',
-        body: {
-          ...form,
-          salary: form.salary ? Number(form.salary) : null,
-          username: form.createLogin ? form.username : undefined,
-          password: form.createLogin ? form.password : undefined,
-        },
-      });
+      const payload = {
+        fullName: form.fullName,
+        mobile: form.mobile,
+        email: form.email || null,
+        designation: form.designation,
+        specialization: form.specialization || null,
+        branchId: form.branchId,
+        roleId: form.roleId,
+        salary: form.salary !== '' && form.salary !== null ? Number(form.salary) : null,
+      };
+      if (editing) {
+        await apiRequest(`/admin/employees/${editing.id}`, {
+          method: 'PUT',
+          body: { ...payload, isActive: Boolean(form.isActive) },
+        });
+      } else {
+        await apiRequest('/admin/employees', {
+          method: 'POST',
+          body: {
+            ...payload,
+            createLogin: form.createLogin,
+            username: form.createLogin ? form.username : undefined,
+            password: form.createLogin ? form.password : undefined,
+          },
+        });
+      }
       setModalOpen(false);
+      setEditing(null);
       await load();
     } catch (err) {
       setError(err.message);
@@ -75,12 +126,14 @@ export default function AdminEmployees() {
       <PageHeader
         eyebrow="Workforce & RBAC"
         title="Employees"
-        subtitle="Manage advisors, technicians, accountants and managers with branch assignments and role-based portal logins."
+        subtitle="Manage advisors, technicians, accountants and managers with branch assignments and role-based portal logins (admin only)."
         actions={
-          <button type="button" onClick={() => setModalOpen(true)} className="btn-primary !py-2.5 !px-5">
-            <Plus className="h-4 w-4" />
-            Add Employee
-          </button>
+          canEdit && (
+            <button type="button" onClick={openCreate} className="btn-primary !py-2.5 !px-5">
+              <Plus className="h-4 w-4" />
+              Add Employee
+            </button>
+          )
         }
       />
 
@@ -101,6 +154,7 @@ export default function AdminEmployees() {
                   <th className="px-4 py-3">Branch</th>
                   <th className="px-4 py-3">Role / Login</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gujappa-border">
@@ -120,6 +174,20 @@ export default function AdminEmployees() {
                       <p className="text-gujappa-muted">{emp.user ? `Login: ${emp.user.username}` : 'No portal login'}</p>
                     </td>
                     <td className="px-4 py-3"><StatusPill status={emp.isActive ? 'ACTIVE' : 'CANCELLED'}>{emp.isActive ? 'Active' : 'Inactive'}</StatusPill></td>
+                    <td className="px-4 py-3 text-right">
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          onClick={() => openEdit(emp)}
+                          className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
+                        >
+                          <Edit2 className="h-3 w-3" />
+                          Edit
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-gujappa-muted">Read only</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -128,7 +196,7 @@ export default function AdminEmployees() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Add Employee">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? `Edit Employee — ${editing.fullName}` : 'Add Employee'}>
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><label className={labelClass}>Full Name *</label><input required className={inputClass} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></div>
           <div><label className={labelClass}>Mobile *</label><input required className={inputClass} value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} /></div>
@@ -149,21 +217,36 @@ export default function AdminEmployees() {
               {roles.map((r) => <option key={r.id} value={r.id}>{r.displayName}</option>)}
             </select>
           </div>
-          <div className="sm:col-span-2">
-            <label className="inline-flex items-center gap-2 text-xs font-bold text-gujappa-navy">
-              <input type="checkbox" checked={form.createLogin} onChange={(e) => setForm({ ...form, createLogin: e.target.checked })} />
-              Create Admin Portal Login for this staff member
-            </label>
+          <div>
+            <label className={labelClass}>Salary (INR)</label>
+            <input type="number" min="0" step="0.01" className={inputClass} value={form.salary} onChange={(e) => setForm({ ...form, salary: e.target.value })} />
           </div>
-          {form.createLogin && (
+          {editing ? (
+            <div className="flex items-end pb-2.5">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-gujappa-navy">
+                <input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+                Employee Active
+              </label>
+            </div>
+          ) : (
             <>
-              <div><label className={labelClass}>Username *</label><input required className={inputClass} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></div>
-              <div><label className={labelClass}>Password (min 8) *</label><input required type="password" minLength={8} className={inputClass} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+              <div className="sm:col-span-2">
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-gujappa-navy">
+                  <input type="checkbox" checked={form.createLogin} onChange={(e) => setForm({ ...form, createLogin: e.target.checked })} />
+                  Create Admin Portal Login for this staff member
+                </label>
+              </div>
+              {form.createLogin && (
+                <>
+                  <div><label className={labelClass}>Username *</label><input required className={inputClass} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></div>
+                  <div><label className={labelClass}>Password (min 8) *</label><input required type="password" minLength={8} className={inputClass} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+                </>
+              )}
             </>
           )}
           <div className="flex justify-end gap-2 sm:col-span-2">
             <button type="button" onClick={() => setModalOpen(false)} className="btn-outline-navy !py-2.5 !px-5">Cancel</button>
-            <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">Save Employee</button>
+            <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">{editing ? 'Save Changes' : 'Save Employee'}</button>
           </div>
         </form>
       </Modal>

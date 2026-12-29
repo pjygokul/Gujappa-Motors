@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Package, AlertTriangle, Truck, ArrowUpDown } from 'lucide-react';
+import { Plus, Package, AlertTriangle, Truck, ArrowUpDown, Edit2 } from 'lucide-react';
 import { apiRequest } from '../../platform/api';
+import { usePlatformAuth } from '../../platform/AuthContext';
 import { formatINR } from '../../platform/format';
 import {
   EmptyState,
@@ -13,6 +14,9 @@ import {
 } from '../../platform/PlatformUI';
 
 export default function AdminInventory() {
+  const { hasPermission } = usePlatformAuth();
+  const canEdit = hasPermission('inventory.write');
+
   const [products, setProducts] = useState([]);
   const [lowStock, setLowStock] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -20,7 +24,9 @@ export default function AdminInventory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [productModal, setProductModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
   const [supplierModal, setSupplierModal] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState(null);
   const [moveTarget, setMoveTarget] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -29,6 +35,7 @@ export default function AdminInventory() {
     name: '',
     category: 'Spare Parts',
     brand: '',
+    unit: 'PCS',
     costPrice: '',
     sellingPrice: '',
     gstRate: 18,
@@ -36,6 +43,7 @@ export default function AdminInventory() {
     branchId: '',
     initialStock: 0,
     reorderLevel: 5,
+    isActive: true,
   });
 
   const [sForm, setSForm] = useState({ name: '', contactPerson: '', mobile: '', email: '', gstNumber: '' });
@@ -65,24 +73,71 @@ export default function AdminInventory() {
     load();
   }, [load]);
 
+  const openEditProduct = (p) => {
+    setEditingProduct(p);
+    setPForm({
+      sku: p.sku || '',
+      name: p.name || '',
+      category: p.category || 'Spare Parts',
+      brand: p.brand || '',
+      unit: p.unit || 'PCS',
+      costPrice: p.costPrice ?? '',
+      sellingPrice: p.sellingPrice ?? '',
+      gstRate: p.gstRate ?? 18,
+      supplierId: p.supplierId || p.supplier?.id || '',
+      branchId: '',
+      initialStock: 0,
+      reorderLevel: 5,
+      isActive: p.isActive !== false,
+    });
+    setProductModal(true);
+  };
+
+  const openEditSupplier = (s) => {
+    setEditingSupplier(s);
+    setSForm({
+      name: s.name || '',
+      contactPerson: s.contactPerson || '',
+      mobile: s.mobile || '',
+      email: s.email || '',
+      gstNumber: s.gstNumber || '',
+    });
+    setSupplierModal(true);
+  };
+
   const handleAddProduct = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await apiRequest('/admin/products', {
-        method: 'POST',
-        body: {
-          ...pForm,
-          costPrice: Number(pForm.costPrice),
-          sellingPrice: Number(pForm.sellingPrice),
-          gstRate: Number(pForm.gstRate),
-          initialStock: Number(pForm.initialStock),
-          reorderLevel: Number(pForm.reorderLevel),
-          supplierId: pForm.supplierId || null,
-          branchId: pForm.branchId || undefined,
-        },
-      });
+      const base = {
+        sku: pForm.sku,
+        name: pForm.name,
+        category: pForm.category,
+        brand: pForm.brand || null,
+        unit: pForm.unit || 'PCS',
+        costPrice: Number(pForm.costPrice),
+        sellingPrice: Number(pForm.sellingPrice),
+        gstRate: Number(pForm.gstRate),
+        supplierId: pForm.supplierId || null,
+      };
+      if (editingProduct) {
+        await apiRequest(`/admin/products/${editingProduct.id}`, {
+          method: 'PUT',
+          body: { ...base, isActive: Boolean(pForm.isActive) },
+        });
+      } else {
+        await apiRequest('/admin/products', {
+          method: 'POST',
+          body: {
+            ...base,
+            initialStock: Number(pForm.initialStock),
+            reorderLevel: Number(pForm.reorderLevel),
+            branchId: pForm.branchId || undefined,
+          },
+        });
+      }
       setProductModal(false);
+      setEditingProduct(null);
       await load();
     } catch (err) {
       setError(err.message);
@@ -95,8 +150,13 @@ export default function AdminInventory() {
     e.preventDefault();
     setSaving(true);
     try {
-      await apiRequest('/admin/suppliers', { method: 'POST', body: sForm });
+      if (editingSupplier) {
+        await apiRequest(`/admin/suppliers/${editingSupplier.id}`, { method: 'PUT', body: sForm });
+      } else {
+        await apiRequest('/admin/suppliers', { method: 'POST', body: sForm });
+      }
       setSupplierModal(false);
+      setEditingSupplier(null);
       setSForm({ name: '', contactPerson: '', mobile: '', email: '', gstNumber: '' });
       await load();
     } catch (err) {
@@ -222,17 +282,29 @@ export default function AdminInventory() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMoveTarget(p);
-                          setMForm({ branchId: branches[0]?.id || '', type: 'PURCHASE', quantity: 5, unitCost: String(p.costPrice), reference: '' });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange"
-                      >
-                        <ArrowUpDown className="h-3 w-3" />
-                        Stock
-                      </button>
+                      {canEdit && (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditProduct(p)}
+                            className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMoveTarget(p);
+                              setMForm({ branchId: branches[0]?.id || '', type: 'PURCHASE', quantity: 5, unitCost: String(p.costPrice), reference: '' });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange"
+                          >
+                            <ArrowUpDown className="h-3 w-3" />
+                            Stock
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -252,17 +324,36 @@ export default function AdminInventory() {
         ) : (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {suppliers.map((s) => (
-              <div key={s.id} className="rounded-lg border border-gujappa-border bg-gujappa-silver/50 p-3 text-xs">
-                <p className="font-bold text-gujappa-navy">{s.name}</p>
-                <p className="text-gujappa-muted">{s.contactPerson || '—'} · {s.mobile || '—'}</p>
-                <p className="mt-1 text-[10px] font-semibold text-gujappa-orange">{s._count?.products ?? 0} linked product(s)</p>
+              <div key={s.id} className="flex items-start justify-between gap-2 rounded-lg border border-gujappa-border bg-gujappa-silver/50 p-3 text-xs">
+                <div>
+                  <p className="font-bold text-gujappa-navy">{s.name}</p>
+                  <p className="text-gujappa-muted">{s.contactPerson || '—'} · {s.mobile || '—'}</p>
+                  <p className="mt-1 text-[10px] font-semibold text-gujappa-orange">{s._count?.products ?? 0} linked product(s)</p>
+                </div>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => openEditSupplier(s)}
+                    className="rounded-md border border-gujappa-border bg-white p-1.5 text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
+                    title="Edit supplier"
+                  >
+                    <Edit2 className="h-3 w-3" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
         )}
       </div>
 
-      <Modal open={productModal} onClose={() => setProductModal(false)} title="Add Product to Inventory">
+      <Modal
+        open={productModal}
+        onClose={() => {
+          setProductModal(false);
+          setEditingProduct(null);
+        }}
+        title={editingProduct ? `Edit Product — ${editingProduct.sku}` : 'Add Product to Inventory'}
+      >
         <form onSubmit={handleAddProduct} className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className={labelClass}>SKU *</label>
@@ -313,7 +404,15 @@ export default function AdminInventory() {
         </form>
       </Modal>
 
-      <Modal open={supplierModal} onClose={() => setSupplierModal(false)} title="Add Supplier" size="sm">
+      <Modal
+        open={supplierModal}
+        onClose={() => {
+          setSupplierModal(false);
+          setEditingSupplier(null);
+        }}
+        title={editingSupplier ? `Edit Supplier — ${editingSupplier.name}` : 'Add Supplier'}
+        size="sm"
+      >
         <form onSubmit={handleAddSupplier} className="space-y-4">
           <div><label className={labelClass}>Supplier Name *</label><input required className={inputClass} value={sForm.name} onChange={(e) => setSForm({ ...sForm, name: e.target.value })} /></div>
           <div><label className={labelClass}>Contact Person</label><input className={inputClass} value={sForm.contactPerson} onChange={(e) => setSForm({ ...sForm, contactPerson: e.target.value })} /></div>

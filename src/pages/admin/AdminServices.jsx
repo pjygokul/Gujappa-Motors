@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Wrench, Trash2 } from 'lucide-react';
+import { Plus, Wrench, Trash2, Edit2 } from 'lucide-react';
 import { apiRequest } from '../../platform/api';
+import { usePlatformAuth } from '../../platform/AuthContext';
 import { formatDate, formatINR, labelize } from '../../platform/format';
 import {
   EmptyState,
@@ -15,7 +16,28 @@ import {
 
 const STATUSES = ['PENDING', 'INSPECTION', 'IN_PROGRESS', 'WAITING_PARTS', 'QUALITY_CHECK', 'READY_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'];
 
+const EMPTY_JOB = {
+  customerId: '',
+  vehicleId: '',
+  branchId: '',
+  advisorId: '',
+  technicianId: '',
+  serviceType: 'Periodic Maintenance Service',
+  status: 'PENDING',
+  odometerIn: 0,
+  complaints: '',
+  inspectionNotes: '',
+  repairsPerformed: '',
+  isInsuranceClaim: false,
+  insuranceProvider: '',
+  claimNumber: '',
+  items: [{ itemType: 'SERVICE', description: 'General Service Labour', quantity: 1, unitPrice: 1500, gstRate: 18 }],
+};
+
 export default function AdminServices() {
+  const { hasPermission } = usePlatformAuth();
+  const canEdit = hasPermission('services.write');
+
   const [jobs, setJobs] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [vehicles, setVehicles] = useState([]);
@@ -25,22 +47,9 @@ export default function AdminServices() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
-
-  const [form, setForm] = useState({
-    customerId: '',
-    vehicleId: '',
-    branchId: '',
-    advisorId: '',
-    technicianId: '',
-    serviceType: 'Periodic Maintenance Service',
-    odometerIn: 0,
-    complaints: '',
-    inspectionNotes: '',
-    repairsPerformed: '',
-    isInsuranceClaim: false,
-    items: [{ itemType: 'SERVICE', description: 'General Service Labour', quantity: 1, unitPrice: 1500, gstRate: 18 }],
-  });
+  const [form, setForm] = useState(EMPTY_JOB);
 
   const load = useCallback(async (st = 'ALL') => {
     setLoading(true);
@@ -69,6 +78,40 @@ export default function AdminServices() {
     load(filterStatus);
   }, [load, filterStatus]);
 
+  const openCreate = () => {
+    setEditing(null);
+    setForm(EMPTY_JOB);
+    setModalOpen(true);
+  };
+
+  const openEdit = (j) => {
+    setEditing(j);
+    setForm({
+      customerId: j.customerId || j.customer?.id || '',
+      vehicleId: j.vehicleId || j.vehicle?.id || '',
+      branchId: j.branchId || j.branch?.id || '',
+      advisorId: j.advisorId || j.advisor?.id || '',
+      technicianId: j.technicianId || j.technician?.id || '',
+      serviceType: j.serviceType || '',
+      status: j.status || 'PENDING',
+      odometerIn: j.odometerIn ?? 0,
+      complaints: j.complaints || '',
+      inspectionNotes: j.inspectionNotes || '',
+      repairsPerformed: j.repairsPerformed || '',
+      isInsuranceClaim: Boolean(j.isInsuranceClaim),
+      insuranceProvider: j.insuranceProvider || '',
+      claimNumber: j.claimNumber || '',
+      items: (j.items || []).map((it) => ({
+        itemType: it.itemType || 'SERVICE',
+        description: it.description || '',
+        quantity: Number(it.quantity || 1),
+        unitPrice: Number(it.unitPrice || 0),
+        gstRate: Number(it.gstRate || 18),
+      })),
+    });
+    setModalOpen(true);
+  };
+
   const updateItem = (idx, field, val) => {
     setForm((prev) => ({
       ...prev,
@@ -76,27 +119,43 @@ export default function AdminServices() {
     }));
   };
 
-  const handleCreate = async (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError('');
     try {
-      await apiRequest('/admin/job-cards', {
-        method: 'POST',
-        body: {
-          ...form,
-          odometerIn: Number(form.odometerIn || 0),
-          advisorId: form.advisorId || null,
-          technicianId: form.technicianId || null,
-          items: form.items.map((it) => ({
-            ...it,
-            quantity: Number(it.quantity),
-            unitPrice: Number(it.unitPrice),
-            gstRate: Number(it.gstRate),
-          })),
-        },
-      });
+      const payload = {
+        branchId: form.branchId,
+        advisorId: form.advisorId || null,
+        technicianId: form.technicianId || null,
+        serviceType: form.serviceType,
+        status: form.status,
+        odometerIn: Number(form.odometerIn || 0),
+        complaints: form.complaints,
+        inspectionNotes: form.inspectionNotes || null,
+        repairsPerformed: form.repairsPerformed || null,
+        isInsuranceClaim: Boolean(form.isInsuranceClaim),
+        insuranceProvider: form.insuranceProvider || null,
+        claimNumber: form.claimNumber || null,
+        items: form.items.map((it) => ({
+          itemType: it.itemType,
+          description: it.description,
+          quantity: Number(it.quantity),
+          unitPrice: Number(it.unitPrice),
+          gstRate: Number(it.gstRate),
+        })),
+      };
+
+      if (editing) {
+        await apiRequest(`/admin/job-cards/${editing.id}`, { method: 'PUT', body: payload });
+      } else {
+        await apiRequest('/admin/job-cards', {
+          method: 'POST',
+          body: { ...payload, customerId: form.customerId, vehicleId: form.vehicleId },
+        });
+      }
       setModalOpen(false);
+      setEditing(null);
       await load(filterStatus);
     } catch (err) {
       setError(err.message);
@@ -119,12 +178,14 @@ export default function AdminServices() {
       <PageHeader
         eyebrow="Workshop Pipeline"
         title="Service Management & Job Cards"
-        subtitle="Create job cards, assign advisors & technicians, log parts/labour, and auto-record vehicle service history on completion."
+        subtitle="Create and edit job cards, assign advisors & technicians, log parts/labour, and auto-record vehicle service history on completion."
         actions={
-          <button type="button" onClick={() => setModalOpen(true)} className="btn-primary !py-2.5 !px-5">
-            <Plus className="h-4 w-4" />
-            New Job Card
-          </button>
+          canEdit && (
+            <button type="button" onClick={openCreate} className="btn-primary !py-2.5 !px-5">
+              <Plus className="h-4 w-4" />
+              New Job Card
+            </button>
+          )
         }
       />
 
@@ -167,6 +228,7 @@ export default function AdminServices() {
                   <th className="px-4 py-3">Team</th>
                   <th className="px-4 py-3">Estimate</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gujappa-border">
@@ -192,16 +254,32 @@ export default function AdminServices() {
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-1.5">
                         <StatusPill status={j.status} />
-                        <select
-                          value={j.status}
-                          onChange={(e) => changeStatus(j.id, e.target.value)}
-                          className="rounded border border-gujappa-border bg-white px-2 py-1 text-[10px] font-semibold text-gujappa-navy"
-                        >
-                          {STATUSES.map((st) => (
-                            <option key={st} value={st}>{labelize(st)}</option>
-                          ))}
-                        </select>
+                        {canEdit && (
+                          <select
+                            value={j.status}
+                            onChange={(e) => changeStatus(j.id, e.target.value)}
+                            className="rounded border border-gujappa-border bg-white px-2 py-1 text-[10px] font-semibold text-gujappa-navy"
+                          >
+                            {STATUSES.map((st) => (
+                              <option key={st} value={st}>{labelize(st)}</option>
+                            ))}
+                          </select>
+                        )}
                       </div>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          onClick={() => openEdit(j)}
+                          className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2.5 py-1 text-[11px] font-semibold text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
+                        >
+                          <Edit2 className="h-3 w-3" />
+                          Edit
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-gujappa-muted">Read only</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -211,23 +289,36 @@ export default function AdminServices() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Create Service Job Card" size="xl">
-        <form onSubmit={handleCreate} className="space-y-4">
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setEditing(null);
+        }}
+        title={editing ? `Edit Job Card — ${editing.jobNumber}` : 'Create Service Job Card'}
+        subtitle={editing ? `${editing.vehicle?.registrationNumber || ''} · ${editing.customer?.fullName || ''}` : undefined}
+        size="xl"
+      >
+        <form onSubmit={handleSave} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className={labelClass}>Customer *</label>
-              <select required className={inputClass} value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
-                <option value="">Select customer</option>
-                {customers.map((c) => <option key={c.id} value={c.id}>{c.fullName} ({c.mobile})</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={labelClass}>Vehicle *</label>
-              <select required className={inputClass} value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}>
-                <option value="">Select vehicle</option>
-                {vehicles.map((v) => <option key={v.id} value={v.id}>{v.registrationNumber} — {v.manufacturer} {v.model}</option>)}
-              </select>
-            </div>
+            {!editing && (
+              <>
+                <div>
+                  <label className={labelClass}>Customer *</label>
+                  <select required className={inputClass} value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
+                    <option value="">Select customer</option>
+                    {customers.map((c) => <option key={c.id} value={c.id}>{c.fullName} ({c.mobile})</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Vehicle *</label>
+                  <select required className={inputClass} value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}>
+                    <option value="">Select vehicle</option>
+                    {vehicles.map((v) => <option key={v.id} value={v.id}>{v.registrationNumber} — {v.manufacturer} {v.model}</option>)}
+                  </select>
+                </div>
+              </>
+            )}
             <div>
               <label className={labelClass}>Branch *</label>
               <select required className={inputClass} value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })}>
@@ -257,12 +348,30 @@ export default function AdminServices() {
               <label className={labelClass}>Odometer In (km)</label>
               <input type="number" min="0" className={inputClass} value={form.odometerIn} onChange={(e) => setForm({ ...form, odometerIn: e.target.value })} />
             </div>
-            <div className="flex items-end pb-2">
+            <div>
+              <label className={labelClass}>Status</label>
+              <select className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                {STATUSES.map((st) => <option key={st} value={st}>{labelize(st)}</option>)}
+              </select>
+            </div>
+            <div className="flex items-end pb-2 sm:col-span-2">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-gujappa-navy">
                 <input type="checkbox" checked={form.isInsuranceClaim} onChange={(e) => setForm({ ...form, isInsuranceClaim: e.target.checked })} />
                 Insurance Claim Job
               </label>
             </div>
+            {form.isInsuranceClaim && (
+              <>
+                <div>
+                  <label className={labelClass}>Insurance Provider</label>
+                  <input className={inputClass} value={form.insuranceProvider} onChange={(e) => setForm({ ...form, insuranceProvider: e.target.value })} />
+                </div>
+                <div>
+                  <label className={labelClass}>Claim Number</label>
+                  <input className={inputClass} value={form.claimNumber} onChange={(e) => setForm({ ...form, claimNumber: e.target.value })} />
+                </div>
+              </>
+            )}
             <div className="sm:col-span-2">
               <label className={labelClass}>Customer Complaints *</label>
               <textarea required rows={2} className={inputClass} value={form.complaints} onChange={(e) => setForm({ ...form, complaints: e.target.value })} />
@@ -311,7 +420,7 @@ export default function AdminServices() {
 
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="btn-outline-navy !py-2.5 !px-5">Cancel</button>
-            <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">{saving ? 'Creating…' : 'Create Job Card'}</button>
+            <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">{saving ? 'Saving…' : editing ? 'Save Changes' : 'Create Job Card'}</button>
           </div>
         </form>
       </Modal>

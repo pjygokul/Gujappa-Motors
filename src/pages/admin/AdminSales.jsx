@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Receipt, Download, CreditCard, Trash2 } from 'lucide-react';
+import { Plus, Receipt, Download, CreditCard, Trash2, Edit2 } from 'lucide-react';
 import { apiRequest, downloadAuthenticatedFile } from '../../platform/api';
+import { usePlatformAuth } from '../../platform/AuthContext';
 import { formatDate, formatINR } from '../../platform/format';
 import {
   EmptyState,
@@ -14,6 +15,9 @@ import {
 } from '../../platform/PlatformUI';
 
 export default function AdminSales() {
+  const { hasPermission } = usePlatformAuth();
+  const canEdit = hasPermission('invoices.write');
+
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [vehicles, setVehicles] = useState([]);
@@ -22,6 +26,8 @@ export default function AdminSales() {
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [payTarget, setPayTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({ notes: '', dueAt: '', paymentStatus: 'UNPAID' });
   const [payForm, setPayForm] = useState({ amount: '', method: 'UPI', referenceNo: '' });
   const [saving, setSaving] = useState(false);
 
@@ -90,6 +96,28 @@ export default function AdminSales() {
         },
       });
       setModalOpen(false);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdateInvoice = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    setSaving(true);
+    try {
+      await apiRequest(`/admin/invoices/${editTarget.id}`, {
+        method: 'PUT',
+        body: {
+          notes: editForm.notes || null,
+          dueAt: editForm.dueAt || null,
+          paymentStatus: editForm.paymentStatus,
+        },
+      });
+      setEditTarget(null);
       await load();
     } catch (err) {
       setError(err.message);
@@ -177,6 +205,24 @@ export default function AdminSales() {
                     <td className="px-4 py-3"><StatusPill status={inv.paymentStatus} /></td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex gap-1.5">
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditTarget(inv);
+                              setEditForm({
+                                notes: inv.notes || '',
+                                dueAt: inv.dueAt ? String(inv.dueAt).slice(0, 10) : '',
+                                paymentStatus: inv.paymentStatus || 'UNPAID',
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-gujappa-border px-2 py-1 text-[10px] font-bold text-gujappa-navy hover:border-gujappa-orange hover:text-gujappa-orange"
+                            title="Edit invoice"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                            Edit
+                          </button>
+                        )}
                         {inv.balanceAmount > 0 && (
                           <button
                             type="button"
@@ -277,6 +323,31 @@ export default function AdminSales() {
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setModalOpen(false)} className="btn-outline-navy !py-2.5 !px-5">Cancel</button>
             <button type="submit" disabled={saving} className="btn-primary !py-2.5 !px-5">{saving ? 'Generating…' : 'Create Invoice'}</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title={`Edit Invoice — ${editTarget?.invoiceNumber || ''}`} size="sm">
+        <form onSubmit={handleUpdateInvoice} className="space-y-4">
+          <div>
+            <label className={labelClass}>Payment Status</label>
+            <select className={inputClass} value={editForm.paymentStatus} onChange={(e) => setEditForm({ ...editForm, paymentStatus: e.target.value })}>
+              {['UNPAID', 'PARTIAL', 'PAID', 'CANCELLED'].map((st) => (
+                <option key={st} value={st}>{st}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass}>Due Date</label>
+            <input type="date" className={inputClass} value={editForm.dueAt} onChange={(e) => setEditForm({ ...editForm, dueAt: e.target.value })} />
+          </div>
+          <div>
+            <label className={labelClass}>Notes</label>
+            <textarea rows={3} className={inputClass} value={editForm.notes} onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })} />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setEditTarget(null)} className="btn-outline-navy !py-2 !px-4">Cancel</button>
+            <button type="submit" disabled={saving} className="btn-primary !py-2 !px-4">{saving ? 'Saving…' : 'Save Changes'}</button>
           </div>
         </form>
       </Modal>
