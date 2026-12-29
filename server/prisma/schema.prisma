@@ -1,0 +1,753 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum SessionActorType {
+  ADMIN
+  CUSTOMER
+}
+
+enum FuelType {
+  PETROL
+  DIESEL
+  CNG
+  LPG
+  HYBRID
+  ELECTRIC
+  OTHER
+}
+
+enum JobCardStatus {
+  PENDING
+  INSPECTION
+  IN_PROGRESS
+  WAITING_PARTS
+  QUALITY_CHECK
+  READY_FOR_DELIVERY
+  COMPLETED
+  CANCELLED
+}
+
+enum JobItemType {
+  SERVICE
+  PART
+  LABOUR
+  ACCESSORY
+  CONSUMABLE
+}
+
+enum InvoicePaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+  INSURANCE
+  CHEQUE
+  OTHER
+}
+
+enum StockMovementType {
+  PURCHASE
+  SALE
+  JOB_ISSUE
+  RETURN
+  ADJUSTMENT
+}
+
+enum ExpenseCategory {
+  RENT
+  SALARY
+  UTILITIES
+  SPARE_PURCHASE
+  EQUIPMENT
+  MAINTENANCE
+  MARKETING
+  INSURANCE
+  TAX
+  OTHER
+}
+
+enum DocumentType {
+  INVOICE
+  SERVICE_RECORD
+  VEHICLE_HISTORY
+  JOB_CARD
+  OTHER
+}
+
+enum InsightType {
+  SALES_TREND
+  REVENUE_COMPARISON
+  BRANCH_PERFORMANCE
+  SERVICE_PROFITABILITY
+  CUSTOMER_RETENTION
+  PRODUCT_DEMAND
+  INVENTORY_RECOMMENDATION
+  SUMMARY
+}
+
+// ============================================================
+// RBAC, USERS & SESSIONS
+// ============================================================
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  displayName String
+  description String?
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  permissions RolePermission[]
+  users       User[]
+  employees   Employee[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique // e.g. "customers.read", "invoices.create"
+  module      String
+  description String?
+  createdAt   DateTime         @default(now())
+
+  roles       RolePermission[]
+
+  @@index([module])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  createdAt    DateTime   @default(now())
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  email        String?       @unique
+  passwordHash String
+  fullName     String
+  isActive     Boolean       @default(true)
+  lastLoginAt  DateTime?
+  roleId       String
+  employeeId   String?       @unique
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  role              Role          @relation(fields: [roleId], references: [id])
+  employee          Employee?     @relation(fields: [employeeId], references: [id])
+  sessions          UserSession[]
+  recordedPayments  Payment[]
+  recordedExpenses  Expense[]
+  stockMovements    StockMovement[]
+  auditLogs         AuditLog[]
+
+  @@index([roleId])
+}
+
+model UserSession {
+  id               String           @id @default(cuid())
+  actorType        SessionActorType
+  userId           String?
+  customerId       String?
+  refreshTokenHash String           @unique
+  ipAddress        String?
+  userAgent        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime         @default(now())
+
+  user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([customerId])
+  @@index([expiresAt])
+}
+
+model OtpVerification {
+  id            String    @id @default(cuid())
+  mobile        String    // Normalized E.164 e.g. +919876543210
+  otpHash       String    // SHA-256 hash of OTP (never plaintext)
+  purpose       String    @default("CUSTOMER_LOGIN")
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(5)
+  ipAddress     String?
+  expiresAt     DateTime
+  verifiedAt    DateTime?
+  invalidatedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([mobile, createdAt])
+  @@index([expiresAt])
+}
+
+// ============================================================
+// BUSINESS VERTICALS, BRANCHES & EMPLOYEES
+// ============================================================
+
+model BusinessVertical {
+  id          String   @id @default(cuid())
+  code        String   @unique // "ACCESSORIES" | "MOTORS" | "ALIGNMENT" | "NANO_CERAMIC"
+  name        String
+  slug        String   @unique
+  tagline     String?
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branches    Branch[]
+  services    Service[]
+}
+
+model Branch {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  verticalId     String
+  address        String
+  city           String   @default("Pudukkottai")
+  state          String   @default("Tamil Nadu")
+  pincode        String?
+  phone          String?
+  secondaryPhone String?
+  email          String?
+  gstNumber      String?
+  hoursMonSat    String?  @default("9:00 AM – 7:00 PM")
+  hoursSunday    String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  vertical    BusinessVertical @relation(fields: [verticalId], references: [id])
+  employees   Employee[]
+  jobCards    JobCard[]
+  histories   ServiceHistory[]
+  invoices    Invoice[]
+  inventory   Inventory[]
+  expenses    Expense[]
+  insights    AiInsight[]
+  forecasts   AiForecast[]
+  movements   StockMovement[]
+
+  @@index([verticalId])
+}
+
+model Employee {
+  id          String    @id @default(cuid())
+  employeeCode String   @unique
+  fullName    String
+  mobile      String    @unique
+  email       String?
+  designation String
+  specialization String?
+  branchId    String
+  roleId      String
+  joinedAt    DateTime?
+  salary      Decimal?  @db.Decimal(14, 2)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  branch           Branch           @relation(fields: [branchId], references: [id])
+  role             Role             @relation(fields: [roleId], references: [id])
+  user             User?
+  advisedJobCards  JobCard[]        @relation("JobAdvisor")
+  assignedJobCards JobCard[]        @relation("JobTechnician")
+  serviceHistories ServiceHistory[] @relation("HistoryAdvisor")
+
+  @@index([branchId])
+  @@index([roleId])
+}
+
+// ============================================================
+// CUSTOMERS, VEHICLES & OWNERSHIP HISTORY
+// ============================================================
+
+model Customer {
+  id          String   @id @default(cuid())
+  customerCode String  @unique
+  fullName    String
+  mobile      String   @unique // Normalized +91XXXXXXXXXX
+  altMobile   String?
+  email       String?
+  address     String?
+  city        String?  @default("Pudukkottai")
+  state       String?  @default("Tamil Nadu")
+  gstNumber   String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  ownerships       VehicleOwnership[]
+  jobCards         JobCard[]
+  serviceHistories ServiceHistory[]
+  invoices         Invoice[]
+  documents        Document[]
+  sessions         UserSession[]
+
+  @@index([fullName])
+  @@index([createdAt])
+}
+
+model Vehicle {
+  id                 String   @id @default(cuid())
+  registrationNumber String   @unique // Uppercase alphanumeric, no spaces e.g. TN55AB1234
+  manufacturer       String
+  model              String
+  variant            String?
+  fuelType           FuelType @default(PETROL)
+  manufactureYear    Int?
+  color              String?
+  vin                String?  @unique
+  engineNumber       String?
+  currentOdometer    Int      @default(0)
+  notes              String?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  ownerships       VehicleOwnership[]
+  jobCards         JobCard[]
+  serviceHistories ServiceHistory[]
+  invoices         Invoice[]
+  documents        Document[]
+
+  @@index([manufacturer, model])
+}
+
+model VehicleOwnership {
+  id         String    @id @default(cuid())
+  vehicleId  String
+  customerId String
+  startDate  DateTime  @default(now())
+  endDate    DateTime?
+  isCurrent  Boolean   @default(true)
+  notes      String?
+  createdAt  DateTime  @default(now())
+
+  vehicle  Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, isCurrent])
+  @@index([customerId, isCurrent])
+}
+
+// ============================================================
+// SERVICES, JOB CARDS & SERVICE HISTORY
+// ============================================================
+
+model Service {
+  id               String   @id @default(cuid())
+  code             String   @unique
+  name             String
+  category         String
+  verticalId       String
+  description      String?
+  basePrice        Decimal  @db.Decimal(14, 2)
+  gstRate          Decimal  @default(18.00) @db.Decimal(5, 2)
+  estimatedMinutes Int?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  vertical     BusinessVertical @relation(fields: [verticalId], references: [id])
+  jobCardItems JobCardItem[]
+  invoiceItems InvoiceItem[]
+
+  @@index([verticalId, category])
+}
+
+model JobCard {
+  id                String        @id @default(cuid())
+  jobNumber         String        @unique
+  customerId        String
+  vehicleId         String
+  branchId          String
+  advisorId         String?
+  technicianId      String?
+  serviceType       String
+  status            JobCardStatus @default(PENDING)
+  odometerIn        Int           @default(0)
+  complaints        String
+  inspectionNotes   String?
+  repairsPerformed  String?
+  estimatedAmount   Decimal       @default(0.00) @db.Decimal(14, 2)
+  isInsuranceClaim  Boolean       @default(false)
+  insuranceProvider String?
+  claimNumber       String?
+  promisedAt        DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  customer       Customer        @relation(fields: [customerId], references: [id])
+  vehicle        Vehicle         @relation(fields: [vehicleId], references: [id])
+  branch         Branch          @relation(fields: [branchId], references: [id])
+  advisor        Employee?       @relation("JobAdvisor", fields: [advisorId], references: [id])
+  technician     Employee?       @relation("JobTechnician", fields: [technicianId], references: [id])
+  items          JobCardItem[]
+  serviceHistory ServiceHistory?
+  invoice        Invoice?
+
+  @@index([status])
+  @@index([branchId, createdAt])
+  @@index([customerId])
+  @@index([vehicleId])
+}
+
+model JobCardItem {
+  id          String      @id @default(cuid())
+  jobCardId   String
+  itemType    JobItemType
+  serviceId   String?
+  productId   String?
+  description String
+  quantity    Decimal     @default(1.00) @db.Decimal(10, 2)
+  unitPrice   Decimal     @db.Decimal(14, 2)
+  gstRate     Decimal     @default(18.00) @db.Decimal(5, 2)
+  lineTotal   Decimal     @db.Decimal(14, 2)
+  createdAt   DateTime    @default(now())
+
+  jobCard JobCard  @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+  service Service? @relation(fields: [serviceId], references: [id])
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@index([jobCardId])
+}
+
+model ServiceHistory {
+  id               String   @id @default(cuid())
+  vehicleId        String
+  customerId       String
+  branchId         String
+  jobCardId        String?  @unique
+  invoiceId        String?
+  advisorId        String?
+  serviceDate      DateTime @default(now())
+  odometerReading  Int      @default(0)
+  serviceType      String
+  complaints       String
+  inspectionNotes  String?
+  repairsPerformed String?
+  partsReplaced    Json?    // [{ name, quantity, unitPrice }]
+  labourCharges    Decimal  @default(0.00) @db.Decimal(14, 2)
+  partsCharges     Decimal  @default(0.00) @db.Decimal(14, 2)
+  invoiceAmount    Decimal  @default(0.00) @db.Decimal(14, 2)
+  nextServiceDueKm Int?
+  nextServiceDueAt DateTime?
+  createdAt        DateTime @default(now())
+
+  vehicle  Vehicle   @relation(fields: [vehicleId], references: [id])
+  customer Customer  @relation(fields: [customerId], references: [id])
+  branch   Branch    @relation(fields: [branchId], references: [id])
+  jobCard  JobCard?  @relation(fields: [jobCardId], references: [id])
+  invoice  Invoice?  @relation(fields: [invoiceId], references: [id])
+  advisor  Employee? @relation("HistoryAdvisor", fields: [advisorId], references: [id])
+
+  @@index([vehicleId, serviceDate])
+  @@index([customerId, serviceDate])
+  @@index([branchId, serviceDate])
+}
+
+// ============================================================
+// SUPPLIERS, PRODUCTS & INVENTORY
+// ============================================================
+
+model Supplier {
+  id            String   @id @default(cuid())
+  name          String
+  contactPerson String?
+  mobile        String?
+  email         String?
+  address       String?
+  gstNumber     String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  sku          String   @unique
+  name         String
+  category     String
+  brand        String?
+  hsnCode      String?
+  unit         String   @default("PCS")
+  costPrice    Decimal  @db.Decimal(14, 2)
+  sellingPrice Decimal  @db.Decimal(14, 2)
+  gstRate      Decimal  @default(18.00) @db.Decimal(5, 2)
+  supplierId   String?
+  description  String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  supplier     Supplier?       @relation(fields: [supplierId], references: [id])
+  inventory    Inventory[]
+  movements    StockMovement[]
+  jobCardItems JobCardItem[]
+  invoiceItems InvoiceItem[]
+
+  @@index([category])
+  @@index([supplierId])
+}
+
+model Inventory {
+  id           String    @id @default(cuid())
+  productId    String
+  branchId     String
+  stockQty     Int       @default(0)
+  reorderLevel Int       @default(5)
+  binLocation  String?
+  lastRestockedAt DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, branchId])
+  @@index([branchId, stockQty])
+}
+
+model StockMovement {
+  id          String            @id @default(cuid())
+  productId   String
+  branchId    String
+  type        StockMovementType
+  quantity    Int               // Positive for IN, negative for OUT
+  unitCost    Decimal?          @db.Decimal(14, 2)
+  reference   String?
+  notes       String?
+  createdById String?
+  createdAt   DateTime          @default(now())
+
+  product   Product @relation(fields: [productId], references: [id])
+  branch    Branch  @relation(fields: [branchId], references: [id])
+  createdBy User?   @relation(fields: [createdById], references: [id])
+
+  @@index([productId, createdAt])
+  @@index([branchId, createdAt])
+}
+
+// ============================================================
+// SALES, INVOICES, PAYMENTS & EXPENSES
+// ============================================================
+
+model Invoice {
+  id             String               @id @default(cuid())
+  invoiceNumber  String               @unique
+  isGst          Boolean              @default(true)
+  customerId     String
+  vehicleId      String?
+  branchId       String
+  jobCardId      String?              @unique
+  subtotal       Decimal              @db.Decimal(14, 2)
+  discountAmount Decimal              @default(0.00) @db.Decimal(14, 2)
+  taxableAmount  Decimal              @db.Decimal(14, 2)
+  cgstAmount     Decimal              @default(0.00) @db.Decimal(14, 2)
+  sgstAmount     Decimal              @default(0.00) @db.Decimal(14, 2)
+  igstAmount     Decimal              @default(0.00) @db.Decimal(14, 2)
+  taxAmount      Decimal              @default(0.00) @db.Decimal(14, 2)
+  totalAmount    Decimal              @db.Decimal(14, 2)
+  paidAmount     Decimal              @default(0.00) @db.Decimal(14, 2)
+  balanceAmount  Decimal              @db.Decimal(14, 2)
+  paymentStatus  InvoicePaymentStatus @default(UNPAID)
+  notes          String?
+  issuedAt       DateTime             @default(now())
+  dueAt          DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  customer         Customer         @relation(fields: [customerId], references: [id])
+  vehicle          Vehicle?         @relation(fields: [vehicleId], references: [id])
+  branch           Branch           @relation(fields: [branchId], references: [id])
+  jobCard          JobCard?         @relation(fields: [jobCardId], references: [id])
+  items            InvoiceItem[]
+  payments         Payment[]
+  serviceHistories ServiceHistory[]
+  documents        Document[]
+
+  @@index([issuedAt])
+  @@index([branchId, issuedAt])
+  @@index([customerId])
+  @@index([paymentStatus])
+}
+
+model InvoiceItem {
+  id          String      @id @default(cuid())
+  invoiceId   String
+  itemType    JobItemType @default(SERVICE)
+  serviceId   String?
+  productId   String?
+  description String
+  hsnSac      String?
+  quantity    Decimal     @default(1.00) @db.Decimal(10, 2)
+  unitPrice   Decimal     @db.Decimal(14, 2)
+  discount    Decimal     @default(0.00) @db.Decimal(14, 2)
+  gstRate     Decimal     @default(0.00) @db.Decimal(5, 2)
+  taxAmount   Decimal     @default(0.00) @db.Decimal(14, 2)
+  lineTotal   Decimal     @db.Decimal(14, 2)
+
+  invoice Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  service Service? @relation(fields: [serviceId], references: [id])
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@index([invoiceId])
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  invoiceId    String
+  amount       Decimal       @db.Decimal(14, 2)
+  method       PaymentMethod
+  referenceNo  String?
+  notes        String?
+  paidAt       DateTime      @default(now())
+  recordedById String?
+  createdAt    DateTime      @default(now())
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  recordedBy User?   @relation(fields: [recordedById], references: [id])
+
+  @@index([invoiceId])
+  @@index([paidAt])
+}
+
+model Expense {
+  id           String          @id @default(cuid())
+  branchId     String
+  category     ExpenseCategory
+  title        String
+  vendor       String?
+  amount       Decimal         @db.Decimal(14, 2)
+  expenseDate  DateTime        @default(now())
+  referenceNo  String?
+  description  String?
+  recordedById String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  branch     Branch @relation(fields: [branchId], references: [id])
+  recordedBy User?  @relation(fields: [recordedById], references: [id])
+
+  @@index([branchId, expenseDate])
+  @@index([category])
+}
+
+// ============================================================
+// AI ANALYTICS, DOCUMENTS, SETTINGS & AUDIT LOGS
+// ============================================================
+
+model AiInsight {
+  id           String      @id @default(cuid())
+  type         InsightType
+  branchId     String?
+  title        String
+  summary      String
+  metrics      Json        // Exact underlying DB numbers used to derive this insight
+  isPrediction Boolean     @default(false)
+  periodStart  DateTime?
+  periodEnd    DateTime?
+  generatedAt  DateTime    @default(now())
+
+  branch Branch? @relation(fields: [branchId], references: [id])
+
+  @@index([type, generatedAt])
+  @@index([branchId])
+}
+
+model AiForecast {
+  id              String   @id @default(cuid())
+  branchId        String?
+  metric          String   // e.g. "MONTHLY_REVENUE"
+  periodLabel     String   // e.g. "2027-01"
+  projectedValue  Decimal  @db.Decimal(14, 2)
+  lowerBound      Decimal? @db.Decimal(14, 2)
+  upperBound      Decimal? @db.Decimal(14, 2)
+  method          String   // e.g. "LINEAR_REGRESSION" | "MOVING_AVERAGE"
+  confidenceNote  String
+  sourcePeriodCnt Int      @default(0)
+  generatedAt     DateTime @default(now())
+
+  branch Branch? @relation(fields: [branchId], references: [id])
+
+  @@index([metric, generatedAt])
+}
+
+model Document {
+  id           String       @id @default(cuid())
+  type         DocumentType
+  title        String
+  fileName     String
+  storageKey   String       @unique
+  mimeType     String       @default("application/pdf")
+  sizeBytes    Int          @default(0)
+  customerId   String?
+  vehicleId    String?
+  invoiceId    String?
+  createdAt    DateTime     @default(now())
+
+  customer Customer? @relation(fields: [customerId], references: [id])
+  vehicle  Vehicle?  @relation(fields: [vehicleId], references: [id])
+  invoice  Invoice?  @relation(fields: [invoiceId], references: [id])
+
+  @@index([customerId])
+  @@index([vehicleId])
+  @@index([invoiceId])
+}
+
+model AuditLog {
+  id         String           @id @default(cuid())
+  actorType  SessionActorType
+  actorId    String?
+  userId     String?
+  action     String           // e.g. "INVOICE_CREATE", "JOBCARD_UPDATE", "ADMIN_LOGIN"
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime         @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([userId])
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  group     String   @default("general")
+  updatedAt DateTime @updatedAt
+}

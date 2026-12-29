@@ -168,6 +168,18 @@ export function Footer() {
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/login"
+              className="rounded border border-gujappa-orange/50 bg-gujappa-orange/10 px-3 py-1.5 font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-gujappa-orange transition-colors hover:bg-gujappa-orange hover:text-white"
+            >
+              Customer Portal
+            </Link>
+            <Link
+              to="/admin/login"
+              className="rounded border border-white/20 px-3 py-1.5 font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-200 transition-colors hover:border-gujappa-orange hover:text-gujappa-orange"
+            >
+              Admin Login
+            </Link>
             {CONTACT_CONFIG.socialLinks.map((social) => (
               <a
                 key={social.id}
