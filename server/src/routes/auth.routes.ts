@@ -288,7 +288,7 @@ router.post(
     const otp = generateOtp();
     const expiresAt = new Date(Date.now() + env.OTP_EXPIRY_MINUTES * 60 * 1000);
 
-    await prisma.otpVerification.create({
+    const otpRecord = await prisma.otpVerification.create({
       data: {
         mobile: normalized,
         otpHash: sha256(`${normalized}:${otp}`),
@@ -299,7 +299,17 @@ router.post(
       },
     });
 
-    const smsResult = await sendOtpSms(normalized, otp);
+    let smsResult;
+    try {
+      smsResult = await sendOtpSms(normalized, otp);
+    } catch (err) {
+      // Invalidate the unsent OTP so customer can immediately retry without hitting cooldown
+      await prisma.otpVerification.update({
+        where: { id: otpRecord.id },
+        data: { invalidatedAt: new Date() },
+      });
+      throw err;
+    }
 
     await logAudit({
       actorType: 'CUSTOMER',

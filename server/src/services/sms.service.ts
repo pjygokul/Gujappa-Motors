@@ -26,7 +26,8 @@ export async function sendOtpSms(mobile: string, otp: string): Promise<SmsDispat
 
   if (env.SMS_PROVIDER === 'msg91') {
     if (!env.MSG91_AUTH_KEY || !env.MSG91_TEMPLATE_ID) {
-      throw new Error('MSG91_AUTH_KEY and MSG91_TEMPLATE_ID must be configured.');
+      console.error('[MSG91] Missing MSG91_AUTH_KEY or MSG91_TEMPLATE_ID environment variable.');
+      throw new Error('SMS provider is not fully configured (missing MSG91_AUTH_KEY or MSG91_TEMPLATE_ID).');
     }
     const cleanMobile = mobile.replace(/\D/g, '');
     const res = await fetch('https://control.msg91.com/api/v5/otp', {
@@ -39,11 +40,22 @@ export async function sendOtpSms(mobile: string, otp: string): Promise<SmsDispat
         template_id: env.MSG91_TEMPLATE_ID,
         mobile: cleanMobile,
         otp,
+        otp_expiry: env.OTP_EXPIRY_MINUTES,
       }),
     });
-    if (!res.ok) {
-      throw new Error(`MSG91 dispatch failed with status ${res.status}`);
+    const rawText = await res.text();
+    let parsed: { type?: string; message?: string; request_id?: string } = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      // non-JSON response
     }
+    if (!res.ok || parsed.type === 'error') {
+      const reason = parsed.message || rawText.slice(0, 200) || `HTTP ${res.status}`;
+      console.error(`[MSG91] OTP dispatch failed (HTTP ${res.status}): ${reason}`);
+      throw new Error(`MSG91 dispatch failed: ${reason}`);
+    }
+    console.info(`[MSG91] OTP accepted for ${mobile.replace(/(\+\d{2})\d{6}(\d{4})/, '$1******$2')} (request_id=${parsed.request_id || 'n/a'})`);
     return { delivered: true, provider: 'msg91' };
   }
 
