@@ -68,7 +68,8 @@ function linearForecast(values: number[]): {
  * Generates a full AI Business Analysis report strictly from live PostgreSQL records.
  * Explicitly separates ACTUAL figures from statistical PREDICTIONS.
  */
-export async function generateBusinessAnalysis() {
+export async function generateBusinessAnalysis(branchId?: string) {
+  const brFilter = branchId ? { branchId } : {};
   const now = new Date();
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1, 0, 0, 0, 0);
   const thisMonthStart = startOfMonth(now);
@@ -86,43 +87,54 @@ export async function generateBusinessAnalysis() {
     pendingJobs,
   ] = await Promise.all([
     prisma.invoice.findMany({
-      where: { paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: sixMonthsAgo } },
+      where: { ...brFilter, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: sixMonthsAgo } },
       include: { branch: { select: { id: true, name: true } } },
       orderBy: { issuedAt: 'asc' },
     }),
     prisma.expense.findMany({
-      where: { expenseDate: { gte: sixMonthsAgo } },
+      where: { ...brFilter, expenseDate: { gte: sixMonthsAgo } },
       select: { amount: true, expenseDate: true, branchId: true, category: true },
     }),
-    prisma.branch.findMany({ select: { id: true, name: true, code: true } }),
+    prisma.branch.findMany({
+      where: branchId ? { id: branchId } : {},
+      select: { id: true, name: true, code: true },
+    }),
     prisma.customer.findMany({
       select: {
         id: true,
         createdAt: true,
-        _count: { select: { serviceHistories: true, invoices: true } },
+        _count: {
+          select: {
+            serviceHistories: branchId ? { where: { branchId } } : true,
+            invoices: branchId ? { where: { branchId, paymentStatus: { not: 'CANCELLED' } } } : true,
+          },
+        },
       },
     }),
     prisma.serviceHistory.findMany({
-      where: { serviceDate: { gte: sixMonthsAgo } },
+      where: { ...brFilter, serviceDate: { gte: sixMonthsAgo } },
       select: { customerId: true, serviceType: true, invoiceAmount: true, serviceDate: true },
     }),
     prisma.inventory.findMany({
+      where: brFilter,
       include: {
         product: { select: { id: true, sku: true, name: true, category: true, costPrice: true, sellingPrice: true } },
         branch: { select: { id: true, name: true } },
       },
     }),
     prisma.invoiceItem.findMany({
-      where: { invoice: { paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: sixMonthsAgo } } },
+      where: { invoice: { ...brFilter, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: sixMonthsAgo } } },
       include: {
         service: { select: { category: true, name: true } },
         product: { select: { id: true, sku: true, name: true, category: true } },
       },
     }),
     prisma.jobCard.count({
-      where: { status: { in: ['PENDING', 'INSPECTION', 'IN_PROGRESS', 'WAITING_PARTS', 'QUALITY_CHECK', 'READY_FOR_DELIVERY'] } },
+      where: { ...brFilter, status: { in: ['PENDING', 'INSPECTION', 'IN_PROGRESS', 'WAITING_PARTS', 'QUALITY_CHECK', 'READY_FOR_DELIVERY'] } },
     }),
   ]);
+
+  const scopeName = branchId ? branches[0]?.name ?? 'Selected Branch' : 'All 4 Branches';
 
   // Monthly revenue & expense buckets (last 6 months)
   const monthlyKeys: string[] = [];
@@ -297,6 +309,11 @@ export async function generateBusinessAnalysis() {
 
   return {
     generatedAt: now.toISOString(),
+    scope: {
+      branchId: branchId ?? null,
+      branchName: scopeName,
+      isGlobal: !branchId,
+    },
     periodWindow: { from: sixMonthsAgo.toISOString(), to: now.toISOString() },
     summary: {
       classification: 'ACTUAL' as const,
@@ -336,22 +353,27 @@ export async function generateBusinessAnalysis() {
  * Controlled natural-language AI Business Assistant.
  * Routes admin questions strictly to live PostgreSQL queries. Never fabricates numbers.
  */
-export async function answerBusinessQuestion(rawQuestion: string) {
+export async function answerBusinessQuestion(rawQuestion: string, branchId?: string) {
   const question = rawQuestion.trim();
   const q = question.toLowerCase();
   const now = new Date();
+  const brFilter = branchId ? { branchId } : {};
+  const scopeBranch = branchId
+    ? await prisma.branch.findUnique({ where: { id: branchId }, select: { name: true } })
+    : null;
+  const scopeLabel = scopeBranch?.name || 'GUJAPPA (All 4 Branches)';
 
   // 1) Today's sales / revenue
   if (q.includes('today') && (q.includes('sale') || q.includes('revenue') || q.includes('earn') || q.includes('income') || q.includes('collection'))) {
     const start = startOfDay(now);
     const [invAgg, payAgg] = await Promise.all([
       prisma.invoice.aggregate({
-        where: { paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: start } },
+        where: { ...brFilter, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: start } },
         _sum: { totalAmount: true },
         _count: true,
       }),
       prisma.payment.aggregate({
-        where: { paidAt: { gte: start } },
+        where: { paidAt: { gte: start }, ...(branchId ? { invoice: { branchId } } : {}) },
         _sum: { amount: true },
         _count: true,
       }),
@@ -361,14 +383,30 @@ export async function answerBusinessQuestion(rawQuestion: string) {
     return {
       question,
       classification: 'ACTUAL',
-      answer: `Today (${now.toLocaleDateString('en-IN')}), GUJAPPA recorded ${formatINR(billed)} in billed invoices across ${invAgg._count} invoice(s), and collected ${formatINR(collected)} across ${payAgg._count} payment(s).`,
-      metrics: { billedToday: billed, invoiceCount: invAgg._count, collectedToday: collected, paymentCount: payAgg._count },
-      source: 'PostgreSQL invoices & payments tables (today)',
+      answer: `Today (${now.toLocaleDateString('en-IN')}) for ${scopeLabel}, billed invoices total ${formatINR(billed)} across ${invAgg._count} invoice(s), with ${formatINR(collected)} collected across ${payAgg._count} payment(s).`,
+      metrics: { scope: scopeLabel, billedToday: billed, invoiceCount: invAgg._count, collectedToday: collected, paymentCount: payAgg._count },
+      source: `PostgreSQL invoices & payments tables (today · ${scopeLabel})`,
     };
   }
 
-  // 2) Highest revenue branch this month
+  // 2) Highest revenue branch this month (Master Admin compares all; Branch Admin sees own branch only)
   if (q.includes('branch') && (q.includes('highest') || q.includes('top') || q.includes('best') || q.includes('compare') || q.includes('revenue') || q.includes('performance'))) {
+    if (branchId) {
+      const start = startOfMonth(now);
+      const agg = await prisma.invoice.aggregate({
+        where: { branchId, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: start } },
+        _sum: { totalAmount: true },
+        _count: true,
+      });
+      return {
+        question,
+        classification: 'ACTUAL',
+        answer: `Your account is scoped to ${scopeLabel}. For ${monthKey(now)}, ${scopeLabel} recorded ${formatINR(toNumber(agg._sum.totalAmount))} across ${agg._count} invoice(s). Only the Master Admin can compare all 4 branches.`,
+        metrics: { branchName: scopeLabel, month: monthKey(now), revenue: toNumber(agg._sum.totalAmount), invoices: agg._count },
+        source: `PostgreSQL invoices table (${scopeLabel})`,
+      };
+    }
+
     const start = startOfMonth(now);
     const grouped = await prisma.invoice.groupBy({
       by: ['branchId'],
@@ -408,81 +446,81 @@ export async function answerBusinessQuestion(rawQuestion: string) {
 
   // 3) Compare this month vs previous month
   if (q.includes('compar') || (q.includes('previous') && q.includes('month')) || (q.includes('last month') && q.includes('this month'))) {
-    const analysis = await generateBusinessAnalysis();
+    const analysis = await generateBusinessAnalysis(branchId);
     const mc = analysis.monthComparison.data;
     const pctText = mc.percentChange !== null ? `${mc.percentChange >= 0 ? '+' : ''}${mc.percentChange}%` : 'N/A (no previous-month revenue)';
     return {
       question,
       classification: 'ACTUAL',
-      answer: `Actual revenue for ${mc.currentMonth} is ${formatINR(mc.currentRevenue)} compared to ${formatINR(mc.previousRevenue)} in ${mc.previousMonth} — a change of ${formatINR(mc.delta)} (${pctText}).`,
+      answer: `[${scopeLabel}] Actual revenue for ${mc.currentMonth} is ${formatINR(mc.currentRevenue)} compared to ${formatINR(mc.previousRevenue)} in ${mc.previousMonth} — a change of ${formatINR(mc.delta)} (${pctText}).`,
       metrics: mc,
-      source: 'PostgreSQL invoices table (month-over-month)',
+      source: `PostgreSQL invoices table (${scopeLabel})`,
     };
   }
 
   // 4) Top revenue / most profitable service categories
   if (q.includes('service') && (q.includes('most') || q.includes('top') || q.includes('revenue') || q.includes('profit') || q.includes('best'))) {
-    const analysis = await generateBusinessAnalysis();
+    const analysis = await generateBusinessAnalysis(branchId);
     const cats = analysis.serviceCategories.data;
     if (cats.length === 0) {
       return {
         question,
         classification: 'ACTUAL',
-        answer: 'No billed invoice line items exist in the last 6 months yet to rank service categories.',
+        answer: `No billed invoice line items exist for ${scopeLabel} in the last 6 months yet.`,
         metrics: { categories: [] },
-        source: 'PostgreSQL invoice_items table',
+        source: `PostgreSQL invoice_items table (${scopeLabel})`,
       };
     }
     return {
       question,
       classification: 'ACTUAL',
-      answer: `Top revenue-generating categories (last 6 months): ${cats.slice(0, 5).map((c, i) => `${i + 1}. ${c.category} — ${formatINR(c.revenue)} (${c.count} items)`).join(' · ')}.`,
+      answer: `[${scopeLabel}] Top revenue-generating categories (last 6 months): ${cats.slice(0, 5).map((c, i) => `${i + 1}. ${c.category} — ${formatINR(c.revenue)} (${c.count} items)`).join(' · ')}.`,
       metrics: { categories: cats },
-      source: 'PostgreSQL invoice_items & services tables (last 6 months)',
+      source: `PostgreSQL invoice_items & services tables (${scopeLabel})`,
     };
   }
 
   // 5) Products needing restocking / low stock
   if (q.includes('restock') || q.includes('low stock') || q.includes('inventory') || q.includes('stock') || q.includes('reorder')) {
-    const analysis = await generateBusinessAnalysis();
+    const analysis = await generateBusinessAnalysis(branchId);
     const items = analysis.inventoryRecommendations.data;
     if (items.length === 0) {
       return {
         question,
         classification: 'ACTUAL',
-        answer: 'All tracked inventory items are currently above their reorder levels.',
+        answer: `All tracked inventory items for ${scopeLabel} are currently above their reorder levels.`,
         metrics: { lowStockCount: 0, items: [] },
-        source: 'PostgreSQL inventory & products tables',
+        source: `PostgreSQL inventory & products tables (${scopeLabel})`,
       };
     }
     return {
       question,
       classification: 'ACTUAL',
-      answer: `${items.length} product(s) are at or below reorder level: ${items.slice(0, 6).map((i) => `${i.productName} (${i.branchName}: ${i.stockQty} left, reorder ${i.reorderLevel}, suggest +${i.suggestedReorderQty})`).join(' · ')}.`,
+      answer: `[${scopeLabel}] ${items.length} product(s) are at or below reorder level: ${items.slice(0, 6).map((i) => `${i.productName} (${i.branchName}: ${i.stockQty} left, reorder ${i.reorderLevel}, suggest +${i.suggestedReorderQty})`).join(' · ')}.`,
       metrics: { lowStockCount: items.length, items },
-      source: 'PostgreSQL inventory & products tables',
+      source: `PostgreSQL inventory & products tables (${scopeLabel})`,
     };
   }
 
   // 6) Forecast / projected sales next month
   if (q.includes('project') || q.includes('forecast') || q.includes('next month') || q.includes('predict')) {
-    const analysis = await generateBusinessAnalysis();
+    const analysis = await generateBusinessAnalysis(branchId);
     const f = analysis.forecast.data;
     if (f.projectedRevenue === null) {
       return {
         question,
         classification: 'PREDICTION',
-        answer: `Unable to forecast ${f.periodLabel} yet: ${f.confidenceNote}`,
+        answer: `[${scopeLabel}] Unable to forecast ${f.periodLabel} yet: ${f.confidenceNote}`,
         metrics: f,
-        source: 'Statistical linear regression on PostgreSQL invoices',
+        source: `Statistical linear regression on PostgreSQL invoices (${scopeLabel})`,
       };
     }
     return {
       question,
       classification: 'PREDICTION',
-      answer: `[PREDICTION — not an actual] Projected revenue for ${f.periodLabel} is ${formatINR(f.projectedRevenue)} (range ${formatINR(f.lowerBound ?? 0)} – ${formatINR(f.upperBound ?? 0)}). Method: ${f.method}. ${f.confidenceNote}`,
+      answer: `[PREDICTION — ${scopeLabel}] Projected revenue for ${f.periodLabel} is ${formatINR(f.projectedRevenue)} (range ${formatINR(f.lowerBound ?? 0)} – ${formatINR(f.upperBound ?? 0)}). Method: ${f.method}. ${f.confidenceNote}`,
       metrics: f,
-      source: 'Statistical linear regression on PostgreSQL invoices',
+      source: `Statistical linear regression on PostgreSQL invoices (${scopeLabel})`,
     };
   }
 
@@ -490,58 +528,58 @@ export async function answerBusinessQuestion(rawQuestion: string) {
   if (q.includes('pending') || q.includes('workshop') || q.includes('job')) {
     const [active, completed] = await Promise.all([
       prisma.jobCard.count({
-        where: { status: { in: ['PENDING', 'INSPECTION', 'IN_PROGRESS', 'WAITING_PARTS', 'QUALITY_CHECK', 'READY_FOR_DELIVERY'] } },
+        where: { ...brFilter, status: { in: ['PENDING', 'INSPECTION', 'IN_PROGRESS', 'WAITING_PARTS', 'QUALITY_CHECK', 'READY_FOR_DELIVERY'] } },
       }),
-      prisma.jobCard.count({ where: { status: 'COMPLETED' } }),
+      prisma.jobCard.count({ where: { ...brFilter, status: 'COMPLETED' } }),
     ]);
     return {
       question,
       classification: 'ACTUAL',
-      answer: `Currently there are ${active} active/pending service job card(s) in the workshop and ${completed} completed job card(s) in total.`,
+      answer: `[${scopeLabel}] Currently there are ${active} active/pending service job card(s) and ${completed} completed job card(s) in total.`,
       metrics: { activeJobs: active, completedJobs: completed },
-      source: 'PostgreSQL job_cards table',
+      source: `PostgreSQL job_cards table (${scopeLabel})`,
     };
   }
 
   if (q.includes('outstanding') || q.includes('unpaid') || q.includes('due') || q.includes('balance')) {
     const agg = await prisma.invoice.aggregate({
-      where: { paymentStatus: { in: ['UNPAID', 'PARTIAL'] } },
+      where: { ...brFilter, paymentStatus: { in: ['UNPAID', 'PARTIAL'] } },
       _sum: { balanceAmount: true },
       _count: true,
     });
     return {
       question,
       classification: 'ACTUAL',
-      answer: `Outstanding payments total ${formatINR(toNumber(agg._sum.balanceAmount))} across ${agg._count} unpaid/partial invoice(s).`,
+      answer: `[${scopeLabel}] Outstanding payments total ${formatINR(toNumber(agg._sum.balanceAmount))} across ${agg._count} unpaid/partial invoice(s).`,
       metrics: { outstandingAmount: toNumber(agg._sum.balanceAmount), invoiceCount: agg._count },
-      source: 'PostgreSQL invoices table',
+      source: `PostgreSQL invoices table (${scopeLabel})`,
     };
   }
 
   if (q.includes('expense') || q.includes('spend') || q.includes('cost')) {
     const start = startOfMonth(now);
     const [monthAgg, totalAgg] = await Promise.all([
-      prisma.expense.aggregate({ where: { expenseDate: { gte: start } }, _sum: { amount: true }, _count: true }),
-      prisma.expense.aggregate({ _sum: { amount: true }, _count: true }),
+      prisma.expense.aggregate({ where: { ...brFilter, expenseDate: { gte: start } }, _sum: { amount: true }, _count: true }),
+      prisma.expense.aggregate({ where: brFilter, _sum: { amount: true }, _count: true }),
     ]);
     return {
       question,
       classification: 'ACTUAL',
-      answer: `Recorded expenses are ${formatINR(toNumber(monthAgg._sum.amount))} this month (${monthAgg._count} entries) and ${formatINR(toNumber(totalAgg._sum.amount))} all-time (${totalAgg._count} entries).`,
+      answer: `[${scopeLabel}] Recorded expenses are ${formatINR(toNumber(monthAgg._sum.amount))} this month (${monthAgg._count} entries) and ${formatINR(toNumber(totalAgg._sum.amount))} all-time (${totalAgg._count} entries).`,
       metrics: { monthExpenses: toNumber(monthAgg._sum.amount), totalExpenses: toNumber(totalAgg._sum.amount) },
-      source: 'PostgreSQL expenses table',
+      source: `PostgreSQL expenses table (${scopeLabel})`,
     };
   }
 
   if (q.includes('customer') || q.includes('repeat') || q.includes('retention')) {
-    const analysis = await generateBusinessAnalysis();
+    const analysis = await generateBusinessAnalysis(branchId);
     const cr = analysis.customerRetention.data;
     return {
       question,
       classification: 'ACTUAL',
-      answer: `GUJAPPA has ${cr.totalCustomers} registered customer(s). ${cr.repeatCustomers} are repeat customers (${cr.repeatRatePercent}% repeat rate among ${cr.activeCustomers} customer(s) with recorded visits/invoices).`,
+      answer: `[${scopeLabel}] ${cr.repeatCustomers} repeat customer(s) (${cr.repeatRatePercent}% repeat rate among ${cr.activeCustomers} customer(s) with visits/invoices at this scope; ${cr.totalCustomers} registered overall).`,
       metrics: cr,
-      source: 'PostgreSQL customers, service_histories & invoices tables',
+      source: `PostgreSQL customers, service_histories & invoices tables (${scopeLabel})`,
     };
   }
 

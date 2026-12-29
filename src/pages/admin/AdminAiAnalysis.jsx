@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Sparkles, Send, RefreshCw, TrendingUp, AlertTriangle, Users, Database } from 'lucide-react';
+import { Sparkles, Send, RefreshCw, TrendingUp, AlertTriangle, Users, Database, Building2 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { apiRequest } from '../../platform/api';
+import { usePlatformAuth } from '../../platform/AuthContext';
 import { formatINR } from '../../platform/format';
 import { ErrorBanner, LoadingBlock, PageHeader, StatusPill, inputClass } from '../../platform/PlatformUI';
 
-const SAMPLE_QUESTIONS = [
+const MASTER_QUESTIONS = [
   "What is today's total sales?",
   'Which branch generated the highest revenue this month?',
   'Which services generate the most revenue?',
@@ -14,7 +15,21 @@ const SAMPLE_QUESTIONS = [
   'What are the projected sales for next month?',
 ];
 
+const BRANCH_QUESTIONS = [
+  "What is today's total sales?",
+  'Which services generate the most revenue?',
+  'Compare this month with the previous month.',
+  'Which products need restocking?',
+  'What are the projected sales for next month?',
+  'How many pending jobs are there?',
+];
+
 export default function AdminAiAnalysis() {
+  const { adminUser } = usePlatformAuth();
+  const isMasterAdmin = !adminUser?.branch && adminUser?.role === 'SUPER_ADMIN';
+
+  const [branches, setBranches] = useState([]);
+  const [selectedBranchId, setSelectedBranchId] = useState('ALL');
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -26,26 +41,38 @@ export default function AdminAiAnalysis() {
       id: 'welcome',
       role: 'assistant',
       classification: 'ACTUAL',
-      text: 'I am GUJAPPA’s grounded AI Business Assistant. Every figure I share comes strictly from controlled PostgreSQL queries — actual results are tagged ACTUAL, and forecasts are tagged PREDICTION. I never invent numbers.',
+      text: isMasterAdmin
+        ? 'I am GUJAPPA’s grounded AI Business Assistant. As Master Admin, you can analyze all 4 branches together or filter by any individual branch above. Actual results are tagged ACTUAL, forecasts are tagged PREDICTION.'
+        : `I am GUJAPPA’s grounded AI Business Assistant, scoped exclusively to ${adminUser?.branch?.name || 'your branch'}. Actual results are tagged ACTUAL, forecasts are tagged PREDICTION.`,
     },
   ]);
 
-  const load = useCallback(async () => {
+  const SAMPLE_QUESTIONS = isMasterAdmin && selectedBranchId === 'ALL' ? MASTER_QUESTIONS : BRANCH_QUESTIONS;
+
+  useEffect(() => {
+    if (!isMasterAdmin) return;
+    apiRequest('/admin/branches')
+      .then((res) => setBranches(res.data || []))
+      .catch(() => {});
+  }, [isMasterAdmin]);
+
+  const load = useCallback(async (brId = selectedBranchId) => {
     setLoading(true);
     setError('');
     try {
-      const res = await apiRequest('/admin/ai/analysis');
+      const qs = isMasterAdmin && brId && brId !== 'ALL' ? `?branchId=${encodeURIComponent(brId)}` : '';
+      const res = await apiRequest(`/admin/ai/analysis${qs}`);
       setAnalysis(res.data);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isMasterAdmin, selectedBranchId]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    load(selectedBranchId);
+  }, [load, selectedBranchId]);
 
   const ask = async (qText) => {
     const q = (qText ?? question).trim();
@@ -54,7 +81,11 @@ export default function AdminAiAnalysis() {
     setQuestion('');
     setAsking(true);
     try {
-      const res = await apiRequest('/admin/ai/ask', { method: 'POST', body: { question: q } });
+      const body = {
+        question: q,
+        ...(isMasterAdmin && selectedBranchId !== 'ALL' ? { branchId: selectedBranchId } : {}),
+      };
+      const res = await apiRequest('/admin/ai/ask', { method: 'POST', body });
       setChat((prev) => [
         ...prev,
         {
@@ -79,14 +110,51 @@ export default function AdminAiAnalysis() {
         title="AI Business Analysis"
         subtitle="Live analytics and statistical forecasts derived strictly from PostgreSQL. Actual figures and predictions are explicitly separated."
         actions={
-          <button type="button" onClick={load} className="inline-flex items-center gap-2 rounded-lg border border-gujappa-border bg-white px-4 py-2 font-heading text-xs font-semibold text-gujappa-navy hover:border-gujappa-orange">
+          <button type="button" onClick={() => load(selectedBranchId)} className="inline-flex items-center gap-2 rounded-lg border border-gujappa-border bg-white px-4 py-2 font-heading text-xs font-semibold text-gujappa-navy hover:border-gujappa-orange">
             <RefreshCw className="h-3.5 w-3.5" />
             Re-run Analysis
           </button>
         }
       />
 
-      <ErrorBanner message={error} onRetry={load} />
+      <ErrorBanner message={error} onRetry={() => load(selectedBranchId)} />
+
+      {/* Scope Bar: Master Admin switches between All 4 Branches or any individual branch; Branch Admin sees locked scope */}
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-lg bg-gujappa-navy-soft px-3 py-1.5 font-heading text-[10.5px] font-bold uppercase tracking-[0.08em] text-gujappa-navy">
+          <Building2 className="h-3.5 w-3.5 text-gujappa-orange" />
+          {isMasterAdmin ? 'Master Admin Scope:' : `Branch Scope: ${adminUser?.branch?.name || 'Assigned Branch'}`}
+        </span>
+        {isMasterAdmin && (
+          <>
+            <button
+              type="button"
+              onClick={() => setSelectedBranchId('ALL')}
+              className={`rounded-full px-3.5 py-1.5 font-heading text-[10px] font-bold uppercase tracking-[0.06em] transition-colors ${
+                selectedBranchId === 'ALL'
+                  ? 'bg-gujappa-orange text-white shadow-sm'
+                  : 'border border-gujappa-border bg-white text-gujappa-navy hover:border-gujappa-orange'
+              }`}
+            >
+              All 4 Branches
+            </button>
+            {branches.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => setSelectedBranchId(b.id)}
+                className={`rounded-full px-3.5 py-1.5 font-heading text-[10px] font-bold uppercase tracking-[0.06em] transition-colors ${
+                  selectedBranchId === b.id
+                    ? 'bg-gujappa-orange text-white shadow-sm'
+                    : 'border border-gujappa-border bg-white text-gujappa-navy hover:border-gujappa-orange'
+                }`}
+              >
+                {b.name.replace(' — Pudukkottai', '').replace('GUJAPPA ', '')}
+              </button>
+            ))}
+          </>
+        )}
+      </div>
 
       {loading && !analysis ? (
         <LoadingBlock label="Analysing live PostgreSQL records…" />

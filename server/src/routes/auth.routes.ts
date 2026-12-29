@@ -148,6 +148,8 @@ router.post(
       role: user.role.name,
       permissions,
       username: user.username,
+      branchId: user.employee?.branch?.id ?? null,
+      branchCode: user.employee?.branch?.code ?? null,
     });
 
     setRefreshCookie(res, refreshToken);
@@ -654,7 +656,10 @@ router.post(
     if (payload.actorType === 'ADMIN') {
       const user = await prisma.user.findUnique({
         where: { id: payload.sub },
-        include: { role: { include: { permissions: { include: { permission: true } } } } },
+        include: {
+          role: { include: { permissions: { include: { permission: true } } } },
+          employee: { include: { branch: { select: { id: true, code: true } } } },
+        },
       });
       if (!user || !user.isActive) throw unauthorized('Account inactive');
 
@@ -664,6 +669,8 @@ router.post(
         role: user.role.name,
         permissions: user.role.permissions.map((rp) => rp.permission.code),
         username: user.username,
+        branchId: user.employee?.branch?.id ?? null,
+        branchCode: user.employee?.branch?.code ?? null,
       });
       res.json({ success: true, accessToken, actorType: 'ADMIN' });
       return;

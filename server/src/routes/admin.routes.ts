@@ -14,7 +14,7 @@ import { prisma } from '../config/prisma';
 import { requireAdmin, requirePermission } from '../middleware/auth';
 import { asyncHandler } from '../middleware/errorHandler';
 import { validateBody } from '../middleware/validate';
-import { badRequest, conflict, notFound } from '../utils/errors';
+import { badRequest, conflict, forbidden, notFound } from '../utils/errors';
 import {
   generateCode,
   monthKey,
@@ -39,6 +39,22 @@ import {
 const router = Router();
 router.use(requireAdmin);
 
+/**
+ * Management Admin (SUPER_ADMIN) has global access (`undefined`).
+ * Branch Admins (BRANCH_MANAGER / branch-linked staff) are strictly scoped to their assigned branch.
+ */
+function getBranchScope(req: import('express').Request): string | undefined {
+  if (!req.auth || req.auth.role === 'SUPER_ADMIN') return undefined;
+  return req.auth.branchId || undefined;
+}
+
+function assertBranchAccess(req: import('express').Request, targetBranchId: string) {
+  const scope = getBranchScope(req);
+  if (scope && targetBranchId !== scope) {
+    throw forbidden('You can only access records belonging to your assigned branch.', 'BRANCH_ACCESS_DENIED');
+  }
+}
+
 // ============================================================
 // DASHBOARD KPIS & CHARTS
 // ============================================================
@@ -46,7 +62,10 @@ router.use(requireAdmin);
 router.get(
   '/dashboard',
   requirePermission('dashboard.read'),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
+    const brFilter = scopeBranchId ? { branchId: scopeBranchId } : {};
+
     const now = new Date();
     const todayStart = startOfDay(now);
     const monthStart = startOfMonth(now);
@@ -75,33 +94,33 @@ router.get(
     ] = await Promise.all([
       prisma.customer.count({ where: { isActive: true } }),
       prisma.vehicle.count({ where: { isActive: true } }),
-      prisma.invoice.aggregate({ where: { paymentStatus: { not: 'CANCELLED' } }, _sum: { totalAmount: true }, _count: true }),
-      prisma.invoice.aggregate({ where: { paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: todayStart } }, _sum: { totalAmount: true } }),
-      prisma.invoice.aggregate({ where: { paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: monthStart } }, _sum: { totalAmount: true } }),
-      prisma.invoice.aggregate({ where: { paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: yearStart } }, _sum: { totalAmount: true } }),
-      prisma.invoice.aggregate({ where: { paymentStatus: { in: ['UNPAID', 'PARTIAL'] } }, _sum: { balanceAmount: true } }),
-      prisma.expense.aggregate({ _sum: { amount: true } }),
-      prisma.jobCard.count({ where: { status: { in: ['PENDING', 'INSPECTION', 'WAITING_PARTS'] } } }),
-      prisma.jobCard.count({ where: { status: 'COMPLETED' } }),
-      prisma.jobCard.count({ where: { status: { in: ['INSPECTION', 'IN_PROGRESS', 'WAITING_PARTS', 'QUALITY_CHECK', 'READY_FOR_DELIVERY'] } } }),
+      prisma.invoice.aggregate({ where: { ...brFilter, paymentStatus: { not: 'CANCELLED' } }, _sum: { totalAmount: true }, _count: true }),
+      prisma.invoice.aggregate({ where: { ...brFilter, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: todayStart } }, _sum: { totalAmount: true } }),
+      prisma.invoice.aggregate({ where: { ...brFilter, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: monthStart } }, _sum: { totalAmount: true } }),
+      prisma.invoice.aggregate({ where: { ...brFilter, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: yearStart } }, _sum: { totalAmount: true } }),
+      prisma.invoice.aggregate({ where: { ...brFilter, paymentStatus: { in: ['UNPAID', 'PARTIAL'] } }, _sum: { balanceAmount: true } }),
+      prisma.expense.aggregate({ where: brFilter, _sum: { amount: true } }),
+      prisma.jobCard.count({ where: { ...brFilter, status: { in: ['PENDING', 'INSPECTION', 'WAITING_PARTS'] } } }),
+      prisma.jobCard.count({ where: { ...brFilter, status: 'COMPLETED' } }),
+      prisma.jobCard.count({ where: { ...brFilter, status: { in: ['INSPECTION', 'IN_PROGRESS', 'WAITING_PARTS', 'QUALITY_CHECK', 'READY_FOR_DELIVERY'] } } }),
       prisma.invoice.findMany({
-        where: { paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: twelveMonthsAgo } },
+        where: { ...brFilter, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: twelveMonthsAgo } },
         select: { issuedAt: true, totalAmount: true, branchId: true },
       }),
       prisma.expense.findMany({
-        where: { expenseDate: { gte: twelveMonthsAgo } },
+        where: { ...brFilter, expenseDate: { gte: twelveMonthsAgo } },
         select: { expenseDate: true, amount: true },
       }),
-      prisma.branch.findMany({ select: { id: true, name: true, code: true } }),
+      prisma.branch.findMany({ where: scopeBranchId ? { id: scopeBranchId } : {}, select: { id: true, name: true, code: true } }),
       prisma.customer.findMany({
         where: { createdAt: { gte: twelveMonthsAgo } },
         select: { createdAt: true },
       }),
       prisma.invoiceItem.findMany({
-        where: { invoice: { paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: twelveMonthsAgo } } },
+        where: { invoice: { ...brFilter, paymentStatus: { not: 'CANCELLED' }, issuedAt: { gte: twelveMonthsAgo } } },
         include: { service: { select: { category: true } }, product: { select: { category: true } } },
       }),
-      prisma.inventory.findMany({ select: { stockQty: true, reorderLevel: true } }).then((rows) =>
+      prisma.inventory.findMany({ where: brFilter, select: { stockQty: true, reorderLevel: true } }).then((rows) =>
         rows.filter((r) => r.stockQty <= r.reorderLevel).length
       ),
     ]);
@@ -530,8 +549,10 @@ router.post(
 router.get(
   '/branches',
   requirePermission('branches.read'),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
     const branches = await prisma.branch.findMany({
+      where: scopeBranchId ? { id: scopeBranchId } : {},
       include: {
         vertical: true,
         _count: { select: { employees: true, jobCards: true, invoices: true } },
@@ -559,6 +580,7 @@ router.put(
   requirePermission('branches.write'),
   validateBody(branchUpdateSchema),
   asyncHandler(async (req, res) => {
+    assertBranchAccess(req, routeParam(req.params.id));
     const updated = await prisma.branch.update({
       where: { id: routeParam(req.params.id) },
       data: req.body as z.infer<typeof branchUpdateSchema>,
@@ -630,8 +652,10 @@ const employeeSchema = z.object({
 router.get(
   '/employees',
   requirePermission('employees.read'),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
     const employees = await prisma.employee.findMany({
+      where: scopeBranchId ? { branchId: scopeBranchId } : {},
       include: {
         branch: { select: { id: true, name: true, code: true } },
         role: { select: { id: true, name: true, displayName: true } },
@@ -772,10 +796,12 @@ router.get(
   '/job-cards',
   requirePermission('services.read'),
   asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
     const status = typeof req.query.status === 'string' && req.query.status !== 'ALL'
       ? (req.query.status as JobCardStatus)
       : undefined;
-    const branchId = typeof req.query.branchId === 'string' && req.query.branchId ? req.query.branchId : undefined;
+    const reqBranchId = typeof req.query.branchId === 'string' && req.query.branchId ? req.query.branchId : undefined;
+    const branchId = scopeBranchId ?? reqBranchId;
 
     const jobs = await prisma.jobCard.findMany({
       where: {
@@ -816,6 +842,7 @@ router.post(
   validateBody(jobCardSchema),
   asyncHandler(async (req, res) => {
     const data = req.body as z.infer<typeof jobCardSchema>;
+    const effectiveBranchId = getBranchScope(req) ?? data.branchId;
     const items = data.items ?? [];
     const estimated = round2(items.reduce((sum, it) => sum + it.quantity * it.unitPrice, 0));
 
@@ -825,7 +852,7 @@ router.post(
           jobNumber: generateCode('JC'),
           customerId: data.customerId,
           vehicleId: data.vehicleId,
-          branchId: data.branchId,
+          branchId: effectiveBranchId,
           advisorId: data.advisorId || null,
           technicianId: data.technicianId || null,
           serviceType: data.serviceType,
@@ -893,6 +920,7 @@ router.put(
       include: { items: true, invoice: true },
     });
     if (!existing) throw notFound('Job card not found');
+    assertBranchAccess(req, existing.branchId);
 
     const result = await prisma.$transaction(async (tx) => {
       if (data.items) {
@@ -1164,12 +1192,16 @@ router.get(
   '/invoices',
   requirePermission('invoices.read'),
   asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
     const status = typeof req.query.status === 'string' && req.query.status !== 'ALL'
       ? (req.query.status as InvoicePaymentStatus)
       : undefined;
 
     const invoices = await prisma.invoice.findMany({
-      where: status ? { paymentStatus: status } : {},
+      where: {
+        ...(scopeBranchId ? { branchId: scopeBranchId } : {}),
+        ...(status ? { paymentStatus: status } : {}),
+      },
       include: {
         customer: { select: { id: true, fullName: true, mobile: true } },
         vehicle: { select: { id: true, registrationNumber: true, manufacturer: true, model: true } },
@@ -1220,6 +1252,7 @@ router.post(
   validateBody(invoiceCreateSchema),
   asyncHandler(async (req, res) => {
     const data = req.body as z.infer<typeof invoiceCreateSchema>;
+    const effectiveBranchId = getBranchScope(req) ?? data.branchId;
 
     const computedItems = data.items.map((it) => {
       const gross = round2(it.quantity * it.unitPrice);
@@ -1251,7 +1284,7 @@ router.post(
           isGst: data.isGst,
           customerId: data.customerId,
           vehicleId: data.vehicleId || null,
-          branchId: data.branchId,
+          branchId: effectiveBranchId,
           jobCardId: data.jobCardId || null,
           subtotal,
           discountAmount: totalDiscount,
@@ -1301,7 +1334,7 @@ router.post(
       for (const ci of computedItems) {
         if (ci.productId) {
           const invRow = await tx.inventory.findUnique({
-            where: { productId_branchId: { productId: ci.productId, branchId: data.branchId } },
+            where: { productId_branchId: { productId: ci.productId, branchId: effectiveBranchId } },
           });
           if (invRow) {
             await tx.inventory.update({
@@ -1311,7 +1344,7 @@ router.post(
             await tx.stockMovement.create({
               data: {
                 productId: ci.productId,
-                branchId: data.branchId,
+                branchId: effectiveBranchId,
                 type: 'SALE',
                 quantity: -Math.round(ci.quantity),
                 reference: created.invoiceNumber,
@@ -1362,6 +1395,7 @@ router.post(
     const { amount, method, referenceNo, notes } = req.body as z.infer<typeof paymentSchema>;
     const invoice = await prisma.invoice.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!invoice) throw notFound('Invoice not found');
+    assertBranchAccess(req, invoice.branchId);
     if (invoice.paymentStatus === 'CANCELLED') throw badRequest('Cannot record payment on a cancelled invoice.');
 
     const nextPaid = round2(toNumber(invoice.paidAmount) + amount);
@@ -1413,6 +1447,7 @@ router.get(
       include: { branch: true, customer: true, vehicle: true, items: true, payments: true },
     });
     if (!invoice) throw notFound('Invoice not found');
+    assertBranchAccess(req, invoice.branchId);
     streamInvoicePdf(res, invoice);
   })
 );
@@ -1431,6 +1466,7 @@ router.put(
     const d = req.body as z.infer<typeof invoiceUpdateSchema>;
     const existing = await prisma.invoice.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!existing) throw notFound('Invoice not found');
+    assertBranchAccess(req, existing.branchId);
 
     // Enforce real payment ledger: cannot manually flip to PAID without recording payment received
     if (d.paymentStatus === 'PAID' && toNumber(existing.balanceAmount) > 0) {
@@ -1557,16 +1593,21 @@ const productSchema = z.object({
 router.get(
   '/inventory',
   requirePermission('inventory.read'),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
     const [products, stockRows] = await Promise.all([
       prisma.product.findMany({
         include: {
           supplier: { select: { id: true, name: true } },
-          inventory: { include: { branch: { select: { id: true, name: true, code: true } } } },
+          inventory: {
+            where: scopeBranchId ? { branchId: scopeBranchId } : {},
+            include: { branch: { select: { id: true, name: true, code: true } } },
+          },
         },
         orderBy: { name: 'asc' },
       }),
       prisma.inventory.findMany({
+        where: scopeBranchId ? { branchId: scopeBranchId } : {},
         include: {
           product: { select: { id: true, sku: true, name: true, category: true } },
           branch: { select: { id: true, name: true } },
@@ -1773,8 +1814,10 @@ const expenseSchema = z.object({
 router.get(
   '/expenses',
   requirePermission('expenses.read'),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
     const expenses = await prisma.expense.findMany({
+      where: scopeBranchId ? { branchId: scopeBranchId } : {},
       include: { branch: { select: { id: true, name: true } } },
       orderBy: { expenseDate: 'desc' },
       take: 200,
@@ -1792,9 +1835,10 @@ router.post(
   validateBody(expenseSchema),
   asyncHandler(async (req, res) => {
     const d = req.body as z.infer<typeof expenseSchema>;
+    const effectiveBranchId = getBranchScope(req) ?? d.branchId;
     const expense = await prisma.expense.create({
       data: {
-        branchId: d.branchId,
+        branchId: effectiveBranchId,
         category: d.category,
         title: d.title,
         vendor: d.vendor || null,
@@ -1817,6 +1861,7 @@ router.get(
   '/reports/:type',
   requirePermission('reports.read'),
   asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
     const type = req.params.type;
     const format = req.query.format === 'csv' ? 'csv' : 'json';
     const from = typeof req.query.from === 'string' && req.query.from ? new Date(req.query.from) : undefined;
@@ -1828,6 +1873,7 @@ router.get(
     if (type === 'sales' || type === 'revenue') {
       const invoices = await prisma.invoice.findMany({
         where: {
+          ...(scopeBranchId ? { branchId: scopeBranchId } : {}),
           paymentStatus: { not: 'CANCELLED' },
           ...(from || to ? { issuedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
         },
@@ -1851,7 +1897,10 @@ router.get(
       ]);
     } else if (type === 'expenses') {
       const expenses = await prisma.expense.findMany({
-        where: from || to ? { expenseDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {},
+        where: {
+          ...(scopeBranchId ? { branchId: scopeBranchId } : {}),
+          ...(from || to ? { expenseDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
+        },
         include: { branch: true },
         orderBy: { expenseDate: 'desc' },
       });
@@ -1883,6 +1932,7 @@ router.get(
       ]);
     } else if (type === 'services') {
       const jobs = await prisma.jobCard.findMany({
+        where: scopeBranchId ? { branchId: scopeBranchId } : {},
         include: { branch: true, customer: true, vehicle: true, technician: true },
         orderBy: { createdAt: 'desc' },
       });
@@ -1900,6 +1950,7 @@ router.get(
       ]);
     } else if (type === 'inventory') {
       const items = await prisma.inventory.findMany({
+        where: scopeBranchId ? { branchId: scopeBranchId } : {},
         include: { product: { include: { supplier: true } }, branch: true },
         orderBy: { stockQty: 'asc' },
       });
@@ -1938,14 +1989,21 @@ router.get(
 router.get(
   '/ai/analysis',
   requirePermission('ai.read'),
-  asyncHandler(async (_req, res) => {
-    const report = await generateBusinessAnalysis();
+  asyncHandler(async (req, res) => {
+    const scopeBranchId = getBranchScope(req);
+    const reqBranchId = typeof req.query.branchId === 'string' && req.query.branchId && req.query.branchId !== 'ALL'
+      ? req.query.branchId
+      : undefined;
+    // Branch Admins are ALWAYS locked to their own branch; Master Admin can view ALL or filter to one branch
+    const effectiveBranchId = scopeBranchId ?? reqBranchId;
+    const report = await generateBusinessAnalysis(effectiveBranchId);
     res.json({ success: true, data: report });
   })
 );
 
 const aiAskSchema = z.object({
   question: z.string().trim().min(2).max(500),
+  branchId: z.string().optional().nullable(),
 });
 
 router.post(
@@ -1953,8 +2011,10 @@ router.post(
   requirePermission('ai.read'),
   validateBody(aiAskSchema),
   asyncHandler(async (req, res) => {
-    const { question } = req.body as z.infer<typeof aiAskSchema>;
-    const answer = await answerBusinessQuestion(question);
+    const { question, branchId } = req.body as z.infer<typeof aiAskSchema>;
+    const scopeBranchId = getBranchScope(req);
+    const effectiveBranchId = scopeBranchId ?? (branchId && branchId !== 'ALL' ? branchId : undefined);
+    const answer = await answerBusinessQuestion(question, effectiveBranchId);
     res.json({ success: true, data: answer });
   })
 );

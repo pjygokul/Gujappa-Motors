@@ -17,8 +17,9 @@ import {
 const STATUS_FILTERS = ['ALL', 'UNPAID', 'PARTIAL', 'PAID', 'CANCELLED'];
 
 export default function AdminSales() {
-  const { hasPermission } = usePlatformAuth();
+  const { adminUser, hasPermission } = usePlatformAuth();
   const canEdit = hasPermission('invoices.write');
+  const lockedBranchId = adminUser?.branch?.id || '';
 
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -80,6 +81,15 @@ export default function AdminSales() {
   const previewGrand = Math.max(0, previewSubtotal - Number(form.discountAmount || 0) + previewTax);
 
   const unpaidCount = invoices.filter((i) => i.paymentStatus === 'UNPAID' || i.paymentStatus === 'PARTIAL').length;
+
+  // Only show vehicles currently owned by the selected customer
+  const customerVehicles = form.customerId
+    ? vehicles.filter((v) =>
+        (v.ownerships || []).some(
+          (o) => o.isCurrent && (o.customerId === form.customerId || o.customer?.id === form.customerId)
+        )
+      )
+    : [];
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -185,7 +195,14 @@ export default function AdminSales() {
         subtitle="Completed job cards automatically arrive here as UNPAID bills with all service items. Print the bill and mark Paid only after payment is received."
         actions={
           canEdit && (
-            <button type="button" onClick={() => setModalOpen(true)} className="btn-primary !py-2.5 !px-5">
+            <button
+              type="button"
+              onClick={() => {
+                setForm((p) => ({ ...p, branchId: lockedBranchId || p.branchId }));
+                setModalOpen(true);
+              }}
+              className="btn-primary !py-2.5 !px-5"
+            >
               <Plus className="h-4 w-4" />
               Create Invoice
             </button>
@@ -431,23 +448,47 @@ export default function AdminSales() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className={labelClass}>Customer *</label>
-              <select required className={inputClass} value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
+              <select
+                required
+                className={inputClass}
+                value={form.customerId}
+                onChange={(e) => setForm({ ...form, customerId: e.target.value, vehicleId: '' })}
+              >
                 <option value="">Select customer</option>
                 {customers.map((c) => <option key={c.id} value={c.id}>{c.fullName} ({c.mobile})</option>)}
               </select>
             </div>
             <div>
               <label className={labelClass}>Branch *</label>
-              <select required className={inputClass} value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })}>
+              <select
+                required
+                disabled={Boolean(lockedBranchId)}
+                className={`${inputClass} disabled:bg-gujappa-silver`}
+                value={form.branchId}
+                onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+              >
                 <option value="">Select branch</option>
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </div>
             <div>
               <label className={labelClass}>Vehicle (optional)</label>
-              <select className={inputClass} value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}>
-                <option value="">None</option>
-                {vehicles.map((v) => <option key={v.id} value={v.id}>{v.registrationNumber} — {v.manufacturer} {v.model}</option>)}
+              <select
+                disabled={!form.customerId || customerVehicles.length === 0}
+                className={`${inputClass} disabled:bg-gujappa-silver disabled:text-gujappa-muted`}
+                value={form.vehicleId}
+                onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
+              >
+                <option value="">
+                  {!form.customerId
+                    ? 'Select a customer first'
+                    : customerVehicles.length === 0
+                    ? 'No vehicles linked to this customer'
+                    : 'Select customer vehicle'}
+                </option>
+                {customerVehicles.map((v) => (
+                  <option key={v.id} value={v.id}>{v.registrationNumber} — {v.manufacturer} {v.model}</option>
+                ))}
               </select>
             </div>
             <div className="flex items-end gap-5 pb-2">

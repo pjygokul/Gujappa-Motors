@@ -36,8 +36,9 @@ const EMPTY_JOB = {
 };
 
 export default function AdminServices() {
-  const { hasPermission } = usePlatformAuth();
+  const { adminUser, hasPermission } = usePlatformAuth();
   const canEdit = hasPermission('services.write');
+  const lockedBranchId = adminUser?.branch?.id || '';
 
   const [jobs, setJobs] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -82,9 +83,18 @@ export default function AdminServices() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm(EMPTY_JOB);
+    setForm({ ...EMPTY_JOB, branchId: lockedBranchId || '' });
     setModalOpen(true);
   };
+
+  // Only show vehicles currently owned by the selected customer
+  const customerVehicles = form.customerId
+    ? vehicles.filter((v) =>
+        (v.ownerships || []).some(
+          (o) => o.isCurrent && (o.customerId === form.customerId || o.customer?.id === form.customerId)
+        )
+      )
+    : [];
 
   const openEdit = (j) => {
     setEditing(j);
@@ -324,23 +334,53 @@ export default function AdminServices() {
               <>
                 <div>
                   <label className={labelClass}>Customer *</label>
-                  <select required className={inputClass} value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
+                  <select
+                    required
+                    className={inputClass}
+                    value={form.customerId}
+                    onChange={(e) => setForm({ ...form, customerId: e.target.value, vehicleId: '' })}
+                  >
                     <option value="">Select customer</option>
                     {customers.map((c) => <option key={c.id} value={c.id}>{c.fullName} ({c.mobile})</option>)}
                   </select>
                 </div>
                 <div>
                   <label className={labelClass}>Vehicle *</label>
-                  <select required className={inputClass} value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}>
-                    <option value="">Select vehicle</option>
-                    {vehicles.map((v) => <option key={v.id} value={v.id}>{v.registrationNumber} — {v.manufacturer} {v.model}</option>)}
+                  <select
+                    required
+                    disabled={!form.customerId || customerVehicles.length === 0}
+                    className={`${inputClass} disabled:bg-gujappa-silver disabled:text-gujappa-muted`}
+                    value={form.vehicleId}
+                    onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
+                  >
+                    <option value="">
+                      {!form.customerId
+                        ? 'Select a customer first'
+                        : customerVehicles.length === 0
+                        ? 'No vehicles linked to this customer'
+                        : 'Select customer vehicle'}
+                    </option>
+                    {customerVehicles.map((v) => (
+                      <option key={v.id} value={v.id}>{v.registrationNumber} — {v.manufacturer} {v.model}</option>
+                    ))}
                   </select>
+                  {form.customerId && customerVehicles.length === 0 && (
+                    <p className="mt-1 text-[10.5px] text-amber-700">
+                      Link a vehicle to this customer in <strong>Vehicles</strong> first.
+                    </p>
+                  )}
                 </div>
               </>
             )}
             <div>
               <label className={labelClass}>Branch *</label>
-              <select required className={inputClass} value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })}>
+              <select
+                required
+                disabled={Boolean(lockedBranchId)}
+                className={`${inputClass} disabled:bg-gujappa-silver`}
+                value={form.branchId}
+                onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+              >
                 <option value="">Select branch</option>
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>

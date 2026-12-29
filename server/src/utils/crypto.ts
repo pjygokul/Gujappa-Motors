@@ -10,6 +10,8 @@ export interface AccessTokenPayload {
   permissions?: string[];
   username?: string;
   mobile?: string;
+  branchId?: string | null;
+  branchCode?: string | null;
 }
 
 export interface RefreshTokenPayload {

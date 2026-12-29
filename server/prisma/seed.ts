@@ -327,6 +327,92 @@ async function main() {
     console.warn('SEED_ADMIN_PASSWORD not set (or < 8 chars) — skipped creating initial admin account.');
   }
 
+  // 5b) Four Branch Admin Accounts (1 per division, scoped strictly to their branch)
+  const branchManagerRoleId = roleMap.get('BRANCH_MANAGER')!;
+  const defaultBranchPwd = process.env.SEED_BRANCH_ADMIN_PASSWORD || adminPassword;
+
+  const branchAdmins = [
+    {
+      branchCode: 'GJ-ACC-PDK',
+      empCode: 'EMP-ADMIN-ACC',
+      username: process.env.SEED_ACCESSORIES_ADMIN_USERNAME || 'accessories_admin',
+      password: process.env.SEED_ACCESSORIES_ADMIN_PASSWORD || defaultBranchPwd,
+      fullName: 'Accessories Branch Admin',
+      mobile: '+919442625058',
+      email: 'accessories.admin@gujappa.com',
+    },
+    {
+      branchCode: 'GJ-MOT-PDK',
+      empCode: 'EMP-ADMIN-MOT',
+      username: process.env.SEED_MOTORS_ADMIN_USERNAME || 'motors_admin',
+      password: process.env.SEED_MOTORS_ADMIN_PASSWORD || defaultBranchPwd,
+      fullName: 'Motors Branch Admin',
+      mobile: '+917639685777',
+      email: 'motors.admin@gujappa.com',
+    },
+    {
+      branchCode: 'GJ-ALN-PDK',
+      empCode: 'EMP-ADMIN-ALN',
+      username: process.env.SEED_ALIGNMENT_ADMIN_USERNAME || 'alignment_admin',
+      password: process.env.SEED_ALIGNMENT_ADMIN_PASSWORD || defaultBranchPwd,
+      fullName: 'Wheel Alignment Branch Admin',
+      mobile: '+918015835058',
+      email: 'alignment.admin@gujappa.com',
+    },
+    {
+      branchCode: 'GJ-CER-PDK',
+      empCode: 'EMP-ADMIN-CER',
+      username: process.env.SEED_CERAMIC_ADMIN_USERNAME || 'ceramic_admin',
+      password: process.env.SEED_CERAMIC_ADMIN_PASSWORD || defaultBranchPwd,
+      fullName: 'Nano Ceramic Branch Admin',
+      mobile: '+919487785058',
+      email: 'ceramic.admin@gujappa.com',
+    },
+  ];
+
+  for (const ba of branchAdmins) {
+    if (!ba.password || ba.password.length < 8) {
+      console.warn(`Skipped branch admin "${ba.username}" — set SEED_BRANCH_ADMIN_PASSWORD (min 8 chars).`);
+      continue;
+    }
+    const branch = await prisma.branch.findUnique({ where: { code: ba.branchCode } });
+    if (!branch) continue;
+
+    const existingUser = await prisma.user.findUnique({ where: { username: ba.username } });
+    if (existingUser) {
+      console.log(`Branch admin "${ba.username}" already exists — skipped.`);
+      continue;
+    }
+
+    const emp = await prisma.employee.upsert({
+      where: { employeeCode: ba.empCode },
+      update: { branchId: branch.id, roleId: branchManagerRoleId },
+      create: {
+        employeeCode: ba.empCode,
+        fullName: ba.fullName,
+        mobile: ba.mobile,
+        email: ba.email,
+        designation: 'Branch Admin',
+        branchId: branch.id,
+        roleId: branchManagerRoleId,
+        joinedAt: new Date(),
+      },
+    });
+
+    const passwordHash = await bcrypt.hash(ba.password, 12);
+    await prisma.user.create({
+      data: {
+        username: ba.username,
+        email: ba.email,
+        fullName: ba.fullName,
+        passwordHash,
+        roleId: branchManagerRoleId,
+        employeeId: emp.id,
+      },
+    });
+    console.log(`Created Branch Admin "${ba.username}" for ${branch.name}.`);
+  }
+
   // 6) Default Platform Settings
   const defaultSettings = [
     { key: 'company.name', value: 'GUJAPPA', group: 'company' },
